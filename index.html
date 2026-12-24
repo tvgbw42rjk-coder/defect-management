@@ -378,6 +378,11 @@ function fmtDT(iso){if(!iso)return"";const str=String(iso);
  const t=new Date(iso);if(isNaN(t)){const m=str.match(/^(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})(.*)$/);return m?(+m[1])+"/"+(+m[2])+"/"+(+m[3])+m[4]:iso;}
  const p=n=>String(n).padStart(2,"0");return t.getFullYear()+"/"+(t.getMonth()+1)+"/"+t.getDate()+" "+p(t.getHours())+":"+p(t.getMinutes())+":"+p(t.getSeconds());}
 function todayStr(){const t=new Date();return t.getFullYear()+"-"+String(t.getMonth()+1).padStart(2,"0")+"-"+String(t.getDate()).padStart(2,"0");}
+function subVerified(sub){return !!(sub&&sub.distance!=null&&sub.captureTimeISO);}
+function subVerifyText(sub){if(!sub||!sub.photoPath&&!sub.photo)return "";
+ return subVerified(sub)?`原檔已驗證（距缺失點 ${Math.round(sub.distance)} 公尺）`:"非原檔・無座標未驗證";}
+function subVerifyHtml(sub){const t=subVerifyText(sub);if(!t)return "";
+ return subVerified(sub)?esc(t):`<b style="color:#c00">${esc(t)}</b>`;}
 // 民國日期鍵盤輸入：116.5.1 / 116/5/1 / 116-5-1，也接受西元 2027-05-01；自動轉西元顯示（2027/5/1），內部存 ISO
 function parseDateInput(str){
  const t=String(str==null?"":str).trim();
@@ -818,8 +823,16 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
  const canUpload=VENDORS.includes(role)&&s.vendor===role&&["已指派未改善","退回重改"].includes(s.status);
  const uploadHtml=canUpload?`<form id="upForm"><h3>上傳改善成果（${role}）</h3>
   <label class="uplabel">改善後照片原檔（JPEG 原檔，需含拍攝座標；距缺失點超過 100 公尺會擋下）</label>
-  <input type="file" id="uPhoto" accept="image/jpeg,image/*">
+  <input type="file" id="uPhoto" accept="image/jpeg,image/*" onchange="resetUploadStep()">
   <div class="kv" style="margin-top:6px;color:#52626f">改善日期自動讀取照片拍攝日期，不用另外填。</div>
+  <div id="uDateAsk" style="margin-top:8px;display:none">
+   <div class="msg warn" style="display:block">這張照片不是原檔、沒有拍攝座標，無法驗證拍攝地點。送出後會標示「非原檔・無座標未驗證」，由機關確認時判斷；能提供原檔請改傳原檔。</div>
+   <label id="uTodayLabel" style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:8px"><input type="checkbox" id="uToday" checked onchange="toggleImproveDateInput()" style="width:auto">改善日期是否為上傳日當天（是）</label>
+   <div id="uDateWrap" style="display:none">
+    <label>改善日期（輸入民國年月日自動轉西元）</label>
+    <input type="text" id="uDate" onblur="normalizeDateField(this)" inputmode="numeric" autocomplete="off" placeholder="例：115.12.24">
+   </div>
+  </div>
   <div class="msg" id="upMsg"></div>
   <button class="btn green" type="submit">送出改善成果</button>
   <label>改善說明（可不填）</label><textarea id="uNote" placeholder="實際改善內容（可不填）"></textarea>
@@ -845,13 +858,13 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
  ${s.vendor?`<b>指派改善</b> ${esc(s.vendor)}　`:"<b>指派改善</b> （未指派）　"}${s.deadline?`<b>改善期限</b> ${esc(fmtGreg(s.deadline))}`:""}
  ${d.note?`<br><b>備註</b> ${esc(d.note)}`:""}</div>
  <div class="photos"><figure class="clickable" title="點照片看圖台" onclick="openMapFromPhoto(${d.id})"><img src="${d.photo}" alt="改善前照片" decoding="async" onerror="detailFallback(this,${d.id})"><figcaption>改善前（巡查照片）｜🗺 點照片看圖台</figcaption></figure>
- ${sub?`<figure><img src="${sub.photo}" alt="改善後照片"><figcaption>改善後｜改善日期 ${esc(fmtGreg(sub.improveDate))}｜距缺失點 ${Math.round(sub.distance)} 公尺</figcaption></figure>`:""}
+ ${sub?`<figure><img src="${sub.photo}" alt="改善後照片"><figcaption>改善後｜改善日期 ${esc(fmtGreg(sub.improveDate))}｜${subVerifyHtml(sub)}</figcaption></figure>`:""}
  ${m.photo?`<figure><img src="${m.photo}" alt="會勘照片"><figcaption>會勘照片</figcaption></figure>`:""}</div>`;
  if(s.meeting&&!VENDORS.includes(role))h+=`<div class="kv"><b>會勘日期</b> ${esc(m.date?fmtGreg(m.date):"（未填）")}<br>
   <b>建議改善方式</b> ${esc(m.method||"（未填）")}</div>`;
  if(s.returnReason&&s.status==="退回重改")h+=`<div class="msg warn" style="display:block">退回原因：${esc(s.returnReason)}，請重新改善後再上傳。</div>`;
- if(sub)h+=`<div class="kv"><b>改善日期</b> ${esc(fmtGreg(sub.improveDate))}　<b>照片拍攝時間</b> ${esc(sub.captureTime?fmtDT(sub.captureTime):"")}<br>
-  <b>照片座標距離</b> ${Math.round(sub.distance)} 公尺　<b>改善說明</b> ${esc(sub.note||"")}
+ if(sub)h+=`<div class="kv"><b>改善日期</b> ${esc(fmtGreg(sub.improveDate))}　<b>照片拍攝時間</b> ${esc(sub.captureTime?fmtDT(sub.captureTime):"（無）")}<br>
+  <b>照片驗證</b> ${subVerifyHtml(sub)}　<b>改善說明</b> ${esc(sub.note||"")}
 </div>`;
  // admin meeting form
  if(canDispatch){
@@ -983,25 +996,47 @@ async function fileHash(file){
  for(let i=0;i<u.length;i++){x^=u[i];x=Math.imul(x,0x01000193)>>>0;}
  return "fnv"+x.toString(16)+"-"+u.length;
 }
+function toggleImproveDateInput(){const c=document.getElementById("uToday"),w=document.getElementById("uDateWrap");
+ if(c&&w)w.style.display=c.checked?"none":"block";}
+function resetUploadStep(){const ask=document.getElementById("uDateAsk");
+ if(ask)ask.style.display="none";}
 async function submitUpload(id){const d=SEED.find(x=>x.id===id),s=state[id],msg=document.getElementById("upMsg");
  const fail=t=>{msg.className="msg err";msg.textContent=t;};
  const note=document.getElementById("uNote").value.trim();
  const file=document.getElementById("uPhoto").files[0];
- if(!file)return fail("請選擇改善後照片原檔。");
+ if(!file)return fail("請選擇改善後照片。");
  if(/heic|heif/i.test(file.type)||/\.hei[cf]$/i.test(file.name))
   return fail("線上版 v1 只支援 JPEG 原檔判讀座標，HEIC 請先轉成 JPEG 原檔再上傳。");
  const buf=await file.arrayBuffer();
  const ex=parseExif(buf);
- if(!ex||!ex.gps)return fail("這張照片沒有拍攝座標（可能不是原檔、經 LINE 轉傳壓縮，或拍照時未開定位），不提供上傳，請開定位到現場重新拍攝原檔。");
- const distance=distM(d.lat,d.lng,ex.gps.lat,ex.gps.lng);
- if(distance>100)return fail(`照片座標距缺失點 ${Math.round(distance)} 公尺，超過 100 公尺上限，不提供上傳，請到現場重新拍攝。`);
- if(!ex.capture)return fail("這張照片沒有拍攝時間，無法確認是改善後拍攝，不提供上傳，請用原檔重新拍攝。");
- if(s.assigned_at&&ex.capture<new Date(s.assigned_at))
-  return fail(`照片拍攝時間（${fmtDT(ex.capture.toISOString())}）早於指派時間，不能用舊照片交件，請重新拍攝。`);
+ const gps=ex&&ex.gps?ex.gps:null,capture=ex&&ex.capture?ex.capture:null;
+ let rawDistance=null;
+ if(gps){rawDistance=distM(d.lat,d.lng,gps.lat,gps.lng);
+  if(rawDistance>100)return fail(`照片座標距缺失點 ${Math.round(rawDistance)} 公尺，超過 100 公尺上限，不提供上傳，請到現場重新拍攝。`);}
+ if(capture&&s.assigned_at&&capture<new Date(s.assigned_at))
+  return fail(`照片拍攝時間（${fmtDT(capture.toISOString())}）早於指派時間，不能用舊照片交件，請重新拍攝。`);
+ const verified=!!(gps&&capture);
+ const distance=verified?rawDistance:null;
+ if(!verified){const ask=document.getElementById("uDateAsk");
+  if(ask&&ask.style.display==="none"){ask.style.display="block";
+   const lab=document.getElementById("uTodayLabel");
+   if(lab)lab.style.display=capture?"none":"flex";
+   toggleImproveDateInput();
+   msg.className="msg warn";
+   msg.textContent=capture?"請確認後再按一次「送出改善成果」。"
+    :"請確認改善日期是否為上傳日當天（不是請取消勾選並輸入日期），再按一次「送出改善成果」。";
+   return;}}
  const hash=await fileHash(file);
  const dup=SEED.find(x=>x.id!==id&&state[x.id].submission&&state[x.id].submission.hash===hash);
- if(dup)return fail(`同一張原檔已交過序${dup.seq}，不能重複交不同缺失，請重新拍攝。`);
- const improveDate=ex.capture.getFullYear()+"-"+String(ex.capture.getMonth()+1).padStart(2,"0")+"-"+String(ex.capture.getDate()).padStart(2,"0");
+ if(dup)return fail(`同一張照片已交過序${dup.seq}，不能重複交不同缺失，請重新拍攝。`);
+ let improveDate;
+ if(capture){improveDate=capture.getFullYear()+"-"+String(capture.getMonth()+1).padStart(2,"0")+"-"+String(capture.getDate()).padStart(2,"0");}
+ else{const todayBox=document.getElementById("uToday");
+  if(!todayBox||todayBox.checked)improveDate=todayStr();
+  else{const r=parseDateInput(document.getElementById("uDate").value);
+   if(r.error||!r.iso)return fail(r.error||"請輸入改善日期（民國年月日，例：115.12.24）。");
+   if(r.iso>todayStr())return fail("改善日期不能是未來日期，請檢查。");
+   improveDate=r.iso;}}
  const photoPath="after/"+id+"/"+hash.slice(0,32)+".jpg";
  let photo;
  try{
@@ -1015,16 +1050,20 @@ async function submitUpload(id){const d=SEED.find(x=>x.id===id),s=state[id],msg=
    photo=await uploadToBucket(photoPath,file,file.type||"image/jpeg");
   }
  }catch(e){return fail("照片上傳雲端失敗："+e.message+"，請檢查網路後重試。");}
- s.submission={photo,photoPath,improveDate,note,distance,captureTime:fmtDT(ex.capture.toISOString()),
-  captureTimeISO:ex.capture.toISOString(),hash,lat:ex.gps.lat,lng:ex.gps.lng};
+ s.submission={photo,photoPath,improveDate,note,distance,
+  captureTime:verified?fmtDT(capture.toISOString()):"",
+  captureTimeISO:verified?capture.toISOString():"",hash,
+  lat:verified?gps.lat:null,lng:verified?gps.lng:null};
  s.status="待確認";s.returnReason="";
- logHist(s,`${s.vendor}上傳改善照片，改善日期 ${fmtGreg(improveDate)}，距缺失點 ${Math.round(distance)} 公尺，待機關確認`);
+ logHist(s,verified
+  ?`${s.vendor}上傳改善照片（原檔已驗證），改善日期 ${fmtGreg(improveDate)}，距缺失點 ${Math.round(distance)} 公尺，待機關確認`
+  :`${s.vendor}上傳改善照片（非原檔・無座標未驗證），改善日期 ${fmtGreg(improveDate)}，待機關確認`);
  try{await persistDefect(id);}
  catch(e){if(!vendorToken)await sb.storage.from(PHOTO_BUCKET).remove([photoPath]).catch(()=>{});
   await loadDefects().catch(()=>{});renderAll();openDetail(id);
   const m2=document.getElementById("upMsg");
   const dupMsg=/duplicate|unique/i.test(e.message||"")
-   ?"同一張原檔已交過其他缺失，不能重複交不同缺失，請重新拍攝。"
+   ?"同一張照片已交過其他缺失，不能重複交不同缺失，請重新拍攝。"
    :"送出失敗（雲端未更新）："+e.message;
   if(m2){m2.className="msg err";m2.textContent=dupMsg;}return;}
  renderAll();openDetail(id);
@@ -1090,13 +1129,13 @@ function buildReportXls(){
  const rows=filtered();
  const escX=v=>esc(v==null?"":v);
  const cell=(v,style,type)=>`<Cell${style?` ss:StyleID="${style}"`:""}><Data ss:Type="${type||"String"}">${escX(v)}</Data></Cell>`;
- const merged=(v,style)=>`<Cell ss:MergeAcross="12" ss:StyleID="${style}"><Data ss:Type="String">${escX(v)}</Data></Cell>`;
+ const merged=(v,style)=>`<Cell ss:MergeAcross="13" ss:StyleID="${style}"><Data ss:Type="String">${escX(v)}</Data></Cell>`;
  const stCount=st=>rows.filter(d=>state[d.id].status===st).length;
  const vdCount=v=>rows.filter(d=>(state[d.id].vendor||"未指派")===v).length;
  const summary1="狀態統計："+["已指派未改善","待確認","已完成","退回重改","待會勘"].map(st=>`${st} ${stCount(st)} 處`).join("　｜　");
  const summary2="指派統計："+VENDORS.concat(["未指派"]).map(v=>`${v} ${vdCount(v)} 處`).join("　｜　");
- const head=["項次","序","邊坡名稱","座標精確里程","邊坡分級／型態","缺失說明（照片備註）","巡查日期","會勘日期","建議改善方式","指派改善","改善期限","狀態","改善日期"];
- const widths=[6,8,34,22,22,30,11,11,30,11,11,14,11];
+ const head=["項次","序","邊坡名稱","座標精確里程","邊坡分級／型態","缺失說明（照片備註）","巡查日期","會勘日期","建議改善方式","指派改善","改善期限","狀態","改善日期","照片驗證"];
+ const widths=[6,8,34,22,22,30,11,11,30,11,11,14,11,24];
  const statusStyle={"待會勘":"stWait","已指派未改善":"stAssigned","待確認":"stReview","已完成":"stDone","退回重改":"stReturn"};
  const border=`<Borders>${["Left","Top","Right","Bottom"].map(p=>`<Border ss:Position="${p}" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B4C2CF"/>`).join("")}</Borders>`;
  const body=rows.map((d,i)=>{const s=state[d.id],m=s.meeting||{},sub=s.submission||{};
@@ -1108,7 +1147,7 @@ function buildReportXls(){
    cell(cl?`${cl.route} ${cl.dirText} ${cl.mileageStr}`:"","c"+alt)+cell(grade,"c"+alt)+
    cell(d.remark||"","l"+alt)+cell(fmtGreg(d.patrol_date),"c"+alt)+cell(fmtGreg(m.date),"c"+alt)+
    cell(m.method||"","l"+alt)+cell(s.vendor||"未指派","c"+alt)+cell(fmtGreg(s.deadline),"c"+alt)+
-   cell(s.status,statusStyle[s.status]||"c"+alt)+cell(fmtGreg(sub.improveDate),"c"+alt)+`</Row>`;}).join("\n");
+   cell(s.status,statusStyle[s.status]||"c"+alt)+cell(fmtGreg(sub.improveDate),"c"+alt)+cell(subVerifyText(sub),"c"+alt)+`</Row>`;}).join("\n");
  return `<?xml version="1.0" encoding="UTF-8"?>
 <?mso-application progid="Excel.Sheet"?>
 <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
@@ -1153,7 +1192,7 @@ function buildPhotoReport(){
  const kv=(k,v)=>`<div><b>${k}</b> ${esc(v||"（未填）")}</div>`;
  const blocks=rows.map((d,i)=>{const s=state[d.id],m=s.meeting||{},sub=s.submission;
   const after=sub&&sub.photo
-   ?`<figure><img src="${sub.photo}" alt="改善後照片"><figcaption>改善後照片｜改善日期 ${esc(fmtGreg(sub.improveDate)||"（未填）")}${sub.distance!=null?"｜距缺失點 "+Math.round(sub.distance)+" 公尺":""}</figcaption></figure>`
+   ?`<figure><img src="${sub.photo}" alt="改善後照片"><figcaption>改善後照片｜改善日期 ${esc(fmtGreg(sub.improveDate)||"（未填）")}｜${subVerifyHtml(sub)}</figcaption></figure>`
    :`<figure><div class="rplaceholder">尚未上傳改善後照片</div><figcaption>改善後照片｜（尚未上傳）</figcaption></figure>`;
   return `<section class="rblock">
   <div class="rhead">項次 ${i+1}　序${esc(d.seq)}｜${esc(d.remark||"")}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
@@ -1170,6 +1209,7 @@ function buildPhotoReport(){
   ${kv("改善期限",fmtGreg(s.deadline))}
   ${kv("狀態",s.status)}
   ${kv("改善日期",sub?fmtGreg(sub.improveDate):"")}
+  <div><b>照片驗證</b> ${sub?subVerifyHtml(sub):"（未填）"}</div>
   </div>
   <div class="rphotos">
   <figure><img src="${d.photo}" alt="改善前照片" decoding="async" onerror="detailFallback(this,${d.id})"><figcaption>改善前照片｜巡查日期 ${esc(fmtGreg(d.patrol_date))}</figcaption></figure>
@@ -1209,14 +1249,14 @@ function initFilters(){
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
   a.download="邊坡巡查缺失改善情形表_"+todayStr().replace(/-/g,"")+".xls";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);});
  document.getElementById("exportBtn").addEventListener("click",()=>{
-  const head=["編號","序","類別","邊坡名稱","巡查日期","備註","緯度","經度","座標精確里程路線","座標精確里程","距中心線公尺","邊坡序號","邊坡分級","優先關注","邊坡型態","狀態","指派改善","改善期限","會勘日期","建議改善方式","改善日期","照片距缺失點(公尺)","退回原因"];
+  const head=["編號","序","類別","邊坡名稱","巡查日期","備註","緯度","經度","座標精確里程路線","座標精確里程","距中心線公尺","邊坡序號","邊坡分級","優先關注","邊坡型態","狀態","指派改善","改善期限","會勘日期","建議改善方式","改善日期","照片距缺失點(公尺)","照片驗證","退回原因"];
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
   const lines=[head.map(q).join(",")].concat(SEED.filter(visible).map(d=>{const s=state[d.id],m=s.meeting||{},sub=s.submission||{};
    const cl=centrelineOf(d),sp=slopeOf(d);
    return [d.id,d.seq,d.category,displaySlope(d),fmtGreg(d.patrol_date),d.remark,d.lat,d.lng,
     cl?cl.route+cl.dirText:"",cl?cl.mileageStr:"",cl?cl.distM:"",sp?sp.seq:"",sp?sp.grade+"級":"",sp?(sp.priority?"優先關注":""):"",sp?sp.type:"",s.status,s.vendor,fmtGreg(s.deadline),
     fmtGreg(m.date),m.method||"",fmtGreg(sub.improveDate),
-    sub.distance!=null?Math.round(sub.distance):"",s.returnReason].map(q).join(",");}));
+    sub.distance!=null?Math.round(sub.distance):"",subVerifyText(sub),s.returnReason].map(q).join(",");}));
   const blob=new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
   a.download="缺失改善清單.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);});
