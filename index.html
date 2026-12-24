@@ -1190,9 +1190,15 @@ async function enterApp(user){
   if(error){msg.className="msg err";msg.textContent="寄送失敗："+error.message;return;}
   msg.className="msg ok";msg.textContent="登入連結已寄到信箱，點信裡的連結就會登入（連結只能用一次）。";
  });
- sb.auth.getSession().then(async({data})=>{
-  if(data.session)try{await enterApp(data.session.user);}catch(e){}
- });
+ const hashParams=new URLSearchParams(location.hash.replace(/^#/,""));
+ if(hashParams.get("error_description")){msg.className="msg err";
+  msg.textContent="登入連結失效："+hashParams.get("error_description")+" 請重新寄一次。";}
+ let entered=false;
+ async function tryEnter(user){if(entered||!user)return;entered=true;
+  try{await enterApp(user);}catch(err){entered=false;
+   msg.className="msg err";msg.textContent=err.message;}}
+ sb.auth.onAuthStateChange((_e,session)=>{if(session)tryEnter(session.user);});
+ sb.auth.getSession().then(({data})=>{if(data.session)tryEnter(data.session.user);});
 })();
 </script>
 </body>
