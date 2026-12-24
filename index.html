@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/24 23:22）</title>
+<title>缺失改善管理（線上版 2026/12/24 23:32）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -102,6 +102,8 @@ textarea{min-height:64px}
 .dispatch select{flex:1 1 130px;min-width:120px;padding:10px 8px;font-size:15.5px;font-weight:700;border:1px solid #14406b;border-radius:7px;background:#fff;font-family:inherit}
 .dispatch button{padding:11px 14px;font-size:15px;font-weight:700;border:0;border-radius:8px;background:#14406b;color:#fff;cursor:pointer;font-family:inherit}
 .dispatch button.navbtn{background:#fff;color:#14406b;border:1px solid #14406b}
+.dispatch button.donebtn{background:#1e9e57}
+.dispatch button.reopenbtn{background:#e8760c}
 .dispatch button:disabled{background:#b9c6d2;border-color:#b9c6d2;color:#5b6b78;cursor:default}
 .dispatch .dcounter{font-size:13.5px;font-weight:700;color:#14406b;min-width:52px;text-align:center}
 .dispatch .msg{margin-top:7px}
@@ -181,7 +183,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/24 23:22）</h1>
+<h1>缺失改善管理（線上版 2026/12/24 23:32）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -189,7 +191,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/24 23:22）</h1>
+<h1>缺失改善管理（線上版 2026/12/24 23:32）</h1>
 <div class="sub">線上版：資料存在雲端（Supabase），手機與桌機即時同步；機關／巡查登入使用，廠商用專屬連結免登入、只看得到指派給自己類別的缺失。</div>
 <div class="bar">
 <span id="userLabel"></span>
@@ -840,7 +842,7 @@ async function detailNav(dir){
 }
 function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===id),s=state[id];
  const m=s.meeting||{},sub=s.submission;
- const canDispatch=role==="admin"&&["待會勘","已指派未改善","退回重改"].includes(s.status);
+ const canDispatch=role==="admin"&&["待會勘","已指派未改善","退回重改","已完成"].includes(s.status);
  const navArr=detailNavList(id),navIdx=navArr.findIndex(x=>x.id===id);
  const canUpload=VENDORS.includes(role)&&s.vendor===role&&["已指派未改善","退回重改"].includes(s.status);
  const uploadHtml=canUpload?`<form id="upForm"><h3>上傳改善成果（${role}）</h3>
@@ -867,6 +869,9 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
    <option value=""${!s.vendor?" selected":""}>未指派（請選擇）</option>
    ${VENDORS.map(v=>`<option value="${v}"${s.vendor===v?" selected":""}>${v}</option>`).join("")}</select>
   <button type="button" id="dispatchSaveBtn" onclick="saveMeeting(${d.id})">存檔及指派</button>
+  ${s.status==="已完成"
+   ?`<button type="button" class="reopenbtn" id="directCompleteBtn" onclick="toggleDirectComplete(${d.id})">改回已指派未改善</button>`
+   :`<button type="button" class="donebtn" id="directCompleteBtn" onclick="toggleDirectComplete(${d.id})">直接歸類已完成</button>`}
   <button type="button" class="navbtn" id="detailPrevBtn" onclick="detailNav(-1)"${navIdx<=0?" disabled":""}>▲ 上一筆</button>
   <span class="dcounter" id="detailCounter">${navIdx+1} / ${navArr.length}</span>
   <button type="button" class="navbtn" id="detailNextBtn" onclick="detailNav(1)"${navIdx>=navArr.length-1?" disabled":""}>▼ 下一筆</button>
@@ -960,7 +965,8 @@ async function saveMeeting(id,opts){const s=state[id];
  s.vendor=vendor;
  s.deadline=pl.iso;
  if(s.status==="待會勘"||s.status==="已指派未改善"){
-  // 已指派就只顯示「已指派未改善」；填會勘日期/建議改善方式不改變狀態
+  // 已指派就只顯示「已指派未改善」；填會勘日期/建議改善方式不改變狀態。
+  // 已完成（直接歸類）不在此列：上一筆/下一筆自動存檔不會覆寫已完成。
   s.status=vendor?"已指派未改善":"待會勘";
  }
  logHist(s,hasMeeting?`機關會勘完成，指派${s.vendor||"未指派"}，期限 ${s.deadline?fmtGreg(s.deadline):"未定"}`
@@ -970,6 +976,22 @@ async function saveMeeting(id,opts){const s=state[id];
   return showErr("存檔失敗（雲端未更新）："+e.message);}
  renderAll();if(reopen)openDetail(id);
  return true;}
+// 機關直接歸類已完成（巡查備註已修復、廠商不用再修）：保留指派廠商值，
+// 狀態已完成後廠商不能再上傳；已完成時可改回已指派未改善。
+// 先自動存檔表單（指派/期限/會勘），存檔失敗或日期錯誤就停下不改狀態。
+async function toggleDirectComplete(id){const s=state[id];if(!s||role!=="admin")return;
+ const done=s.status!=="已完成";
+ if(!confirm(done?"確定直接歸類為已完成？廠商將不用再改善上傳。"
+                  :"確定改回已指派未改善？廠商將可再上傳改善成果。"))return;
+ if(document.getElementById("meetForm")&&!(await saveMeeting(id,{reopen:false})))return;
+ s.status=done?"已完成":"已指派未改善";
+ logHist(s,done?"機關直接歸類已完成":"機關改回已指派未改善");
+ try{await persistDefect(id);}
+ catch(e){await loadDefects().catch(()=>{});renderAll();openDetail(id);
+  const el=document.getElementById("dispatchMsg");
+  if(el){el.className="msg err";el.textContent="存檔失敗（雲端未更新）："+e.message;}return;}
+ renderAll();openDetail(id);
+}
 // ---- EXIF (JPEG) ----
 function parseExif(buf){
  const v=new DataView(buf);
@@ -1338,6 +1360,10 @@ function impFinalizeRows(rows){
   r.dup=!!dup;
   if(dup){r.flags.push("疑似重複（同座標同備註已存在）");r.include=false;}
   else r.include=true;
+  // 備註已修復/已完成/已改善：巡查表達已巡、廠商不用修，預設直接匯入已完成（預覽可改）
+  r.doneRemark=/已修復|已完成|已改善/.test(r.remark||"");
+  r.importStatus=r.doneRemark?"已完成":"待會勘";
+  if(r.doneRemark)r.flags.push("備註已修復，預設匯入為已完成");
  });
 }
 let importRows=[],importFileName="";
@@ -1345,7 +1371,7 @@ function openImportExcel(){
  const h=`<button class="close" onclick="closeDetail(true)">✕</button>
  <h2>匯入巡查 Excel</h2>
  <div class="kv">選巡查廠商提供的巡查缺失清單 Excel（含照片，照片下方有紅字座標）。<br>
- 座標<b>以照片紅字為主</b>，Excel 格子座標只對照；匯入前先預覽確認，狀態一律待會勘。</div>
+ 座標<b>以照片紅字為主</b>，Excel 格子座標只對照；匯入前先預覽確認，備註已修復的預設直接歸類已完成，其餘待會勘（預覽可逐筆改）。</div>
  <label class="uplabel">巡查缺失清單 Excel（.xlsx）</label>
  <input type="file" id="impFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
  <div class="impprog" id="impProg" style="display:none"><div id="impProgBar"></div></div>
@@ -1410,6 +1436,9 @@ function renderImportPreview(){
   <td><input type="text" class="impCoord" id="impLat${i}" value="${r.lat!=null?r.lat:""}" inputmode="decimal" placeholder="緯度" onchange="impCoordEdit(${i})">
       <input type="text" class="impCoord" id="impLng${i}" value="${r.lng!=null?r.lng:""}" inputmode="decimal" placeholder="經度" onchange="impCoordEdit(${i})"></td>
   <td id="impMeta${i}">${esc(meta.mileage)}<br>${esc(meta.slopeSeq)}</td>
+  <td><select class="impStatus" id="impStatus${i}" onchange="impStatusEdit(${i},this.value)">
+   <option value="待會勘"${r.importStatus!=="已完成"?" selected":""}>待會勘</option>
+   <option value="已完成"${r.importStatus==="已完成"?" selected":""}>已完成</option></select></td>
   <td class="impFlags">${r.flags.map(esc).join("<br>")}</td></tr>`;
  }).join("");
  box.innerHTML=`
@@ -1420,13 +1449,14 @@ function renderImportPreview(){
  </div>
  <div class="impTableWrap"><table class="impTable">
  <thead><tr><th>匯入</th><th>照片</th><th>序</th><th>邊坡／備註</th><th>紅字座標</th>
- <th>格子座標</th><th>採用座標（可改）</th><th>精確里程／邊坡序</th><th>提醒</th></tr></thead>
+ <th>格子座標</th><th>採用座標（可改）</th><th>精確里程／邊坡序</th><th>匯入狀態</th><th>提醒</th></tr></thead>
  <tbody>${body}</tbody></table></div>
  <div class="msg" id="impResult"></div>
  <button class="btn green" type="button" id="impConfirmBtn" onclick="confirmImport()">確認匯入</button>
  <button class="btn gray" type="button" onclick="closeDetail(true)">取消</button>`;
  impValidate();
 }
+function impStatusEdit(i,v){importRows[i].importStatus=v==="已完成"?"已完成":"待會勘";}
 function impToggle(i,on){importRows[i].include=on;
  const tr=document.querySelectorAll(".impTable tbody tr")[i];
  if(tr)tr.classList.toggle("impOff",!on);impValidate();}
@@ -1452,7 +1482,7 @@ async function confirmImport(){
  const category=custom||document.getElementById("impCat").value;
  const inc=importRows.map((r,i)=>({r,i})).filter(x=>x.r.include);
  btn.disabled=true;
- const stamp=Date.now();let ok=0;const failed=[];
+ const stamp=Date.now();let ok=0,okDone=0;const failed=[];
  for(let n=0;n<inc.length;n++){
   const {r,i}=inc[n];
   impProgress(n,inc.length,"匯入中 "+(n+1)+" / "+inc.length+"（序"+r.seq+" "+r.excel_cell+"）");
@@ -1465,17 +1495,18 @@ async function confirmImport(){
    const {error}=await sb.from("defects").insert({
     seq:r.seq,category,slope:r.slope,patrol_date:r.patrol_date||null,
     excel_cell:r.excel_cell,remark:r.remark,lat:r.lat,lng:r.lng,
-    before_photo_path:path,status:"待會勘",
+    before_photo_path:path,status:r.importStatus==="已完成"?"已完成":"待會勘",
     history:[{t:new Date().toISOString(),
-     text:"匯入巡查Excel（"+importFileName+"），待會勘"}]});
+     text:"匯入巡查Excel（"+importFileName+"）"+(r.importStatus==="已完成"
+      ?"，備註已修復直接歸類已完成":"，待會勘")}]});
    if(error)throw error;
-   ok++;
+   ok++;if(r.importStatus==="已完成")okDone++;
   }catch(e){failed.push("序"+r.seq+"（"+r.excel_cell+"）："+e.message);}
  }
  impProgress(inc.length,inc.length,"匯入完成");
  await loadDefects();refreshCatFilter();renderAll();
  res.className="msg "+(failed.length?"warn":"ok");
- res.innerHTML="成功匯入 "+ok+" 處（類別："+esc(category)+"，待會勘）。"
+ res.innerHTML="成功匯入 "+ok+" 處（類別："+esc(category)+(okDone?"，其中 "+okDone+" 處直接歸類已完成":"")+"）。"
   +(failed.length?"<br>失敗 "+failed.length+" 處：<br>"+failed.map(esc).join("<br>"):"");
  btn.disabled=false;
 }
