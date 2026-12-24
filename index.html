@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/25 01:25）</title>
+<title>缺失改善管理（線上版 2026/12/25 01:30）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -203,7 +203,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 01:25）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 01:30）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -211,7 +211,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 01:25）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 01:30）</h1>
 <div class="sub">線上版：資料存在雲端（Supabase），手機與桌機即時同步；機關／巡查登入使用，廠商用專屬連結免登入、只看得到指派給自己類別的缺失。</div>
 <div class="bar">
 <span id="userLabel"></span>
@@ -1870,9 +1870,16 @@ async function revokeVendorLink(cat){
  document.getElementById("vlink-"+cat).value="";
  msg.className="msg ok";msg.textContent="「"+cat+"」連結已停用。";
 }
+function applyExportVisibility(){
+ const hide=VENDORS.includes(role)?"none":"";
+ document.getElementById("reportPhotoMode").style.display=hide;
+ document.getElementById("reportBtn").style.display=hide;
+ document.getElementById("exportBtn").style.display=hide;
+}
 async function enterVendor(){
  const res=await vendorApi("list");
  role=res.category;
+ applyExportVisibility();
  document.getElementById("userLabel").textContent="目前身分："+role+"（廠商專屬連結）";
  document.getElementById("logoutBtn").textContent="離開";
  await loadDefects();
@@ -1894,6 +1901,7 @@ async function enterApp(user){
   profile.role==="admin"?"":"none";
  document.getElementById("vendorLinksBtn").style.display=
   profile.role==="admin"?"":"none";
+ applyExportVisibility();
  await loadDefects();
  initFilters();
  document.body.classList.add("authed");
