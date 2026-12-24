@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/25 03:02）</title>
+<title>缺失改善管理（線上版 2026/12/25 07:45）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -208,7 +208,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 03:02）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 07:45）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -216,7 +216,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 03:02）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 07:45）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -260,6 +260,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <div class="reportToolbar no-print">
 <span class="rt">📋 報表（照片比對）</span>
 <button type="button" id="printReportBtn" onclick="window.print()">🖨 列印／存成 PDF</button>
+<button type="button" id="downloadReportBtn" onclick="downloadReportHtml()">⬇ 下載報表（連結可點）</button>
 <button type="button" id="closeReportBtn" onclick="closePhotoReport()">✕ 關閉</button>
 </div>
 <div class="reportWrap" id="reportBody"></div>
@@ -1792,6 +1793,43 @@ function openPhotoReport(){
  scr.classList.add("open");scr.scrollTop=0;
 }
 function closePhotoReport(){document.getElementById("reportScreen").classList.remove("open");}
+// ---- 下載獨立 HTML 報表：iOS 列印存 PDF 的導航連結不可點，改下載單一 HTML，
+// 照片內嵌 data URL、CSS 內嵌，Google 地圖導航連結可直接點開 ----
+async function downloadReportHtml(){
+ const btn=document.getElementById("downloadReportBtn"),oldText=btn.textContent;
+ btn.disabled=true;btn.textContent="產生報表中（內嵌照片）…";
+ try{
+  const clone=document.getElementById("reportBody").cloneNode(true);
+  const imgs=[...clone.querySelectorAll("img")];
+  const cache=new Map();
+  const toDataUrl=src=>{
+   if(!cache.has(src))cache.set(src,(async()=>{
+    const r=await fetch(src);if(!r.ok)throw new Error("HTTP "+r.status);
+    const blob=await r.blob();
+    return await new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(fr.error);fr.readAsDataURL(blob);});
+   })());
+   return cache.get(src);
+  };
+  await Promise.all(imgs.map(async img=>{
+   img.removeAttribute("onerror");
+   const src=img.getAttribute("src")||"";
+   if(!src||src.startsWith("data:"))return;
+   try{img.setAttribute("src",await toDataUrl(src));}catch(e){/* 抓不到就保留原連結 */}
+  }));
+  const css=(document.querySelector("style")||{}).textContent||"";
+  const html="<!DOCTYPE html>\n<html lang=\"zh-Hant\"><head><meta charset=\"utf-8\">"
+   +"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+   +"<title>邊坡巡查缺失改善情形表</title><style>"+css
+   +"\n#reportScreen{position:static;overflow:visible;display:block;background:#fff}"
+   +"</style></head><body><div id=\"reportScreen\" class=\"open\">"
+   +clone.outerHTML+"</div></body></html>";
+  const blob=new Blob([html],{type:"text/html;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+  a.download="邊坡巡查缺失改善情形表_"+todayStr().replace(/-/g,"")+".html";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ }finally{btn.disabled=false;btn.textContent=oldText;}
+}
 // ---- init / auth / export ----
 let filtersReady=false;
 function initFilters(){
