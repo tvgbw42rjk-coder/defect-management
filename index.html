@@ -514,7 +514,7 @@ function slopeGradeText(d){const sp=slopeOf(d);if(!sp)return"";
  const range=sp.start!=null?`，${fmtM(sp.start)}~${fmtM(sp.end)}`:"";
  return `${sp.grade}級邊坡${sp.priority?"・優先關注":""}（邊坡序${sp.seq}${range}）`;}
 function slopeTypeText(d){const sp=slopeOf(d);return sp?sp.type:"";}
-function displaySlope(d){const name=displaySlope(d),sp=slopeOf(d);
+function displaySlope(d){const name=cleanSlope(d.slope),sp=slopeOf(d);
  const rangeRe=/\d+k\d+m?\s*[~～-]\s*\d+k\d+m?/i;
  if(sp&&sp.start!=null){const f=m=>Math.floor(m/1000)+"k"+(m%1000)+"m";
   return rangeRe.test(name)?name.replace(rangeRe,f(sp.start)+"~"+f(sp.end)):name+" "+f(sp.start)+"~"+f(sp.end);}
