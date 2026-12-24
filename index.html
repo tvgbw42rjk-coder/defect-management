@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/24 23:46）</title>
+<title>缺失改善管理（線上版 2026/12/24 23:50）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -187,7 +187,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/24 23:46）</h1>
+<h1>缺失改善管理（線上版 2026/12/24 23:50）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -195,7 +195,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/24 23:46）</h1>
+<h1>缺失改善管理（線上版 2026/12/24 23:50）</h1>
 <div class="sub">線上版：資料存在雲端（Supabase），手機與桌機即時同步；機關／巡查登入使用，廠商用專屬連結免登入、只看得到指派給自己類別的缺失。</div>
 <div class="bar">
 <span id="userLabel"></span>
@@ -848,8 +848,8 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
  const m=s.meeting||{},sub=s.submission;
  const canDispatch=role==="admin"&&["待會勘","已指派未改善","退回重改","已完成"].includes(s.status);
  const navArr=detailNavList(id),navIdx=navArr.findIndex(x=>x.id===id);
- const canUpload=VENDORS.includes(role)&&s.vendor===role&&["已指派未改善","退回重改"].includes(s.status);
- const uploadHtml=canUpload?`<form id="upForm"><h3>上傳改善成果（${role}）</h3>
+ const canUpload=VENDORS.includes(role)&&s.vendor===role&&["已指派未改善","退回重改","待確認"].includes(s.status);
+ const uploadHtml=canUpload?`<form id="upForm"><h3>${s.status==="待確認"?"重新上傳改善成果（覆蓋上一張）":"上傳改善成果"}（${role}）</h3>
   <label class="uplabel">改善後照片原檔（JPEG 原檔，需含拍攝座標；距缺失點超過 100 公尺會擋下）</label>
   <input type="file" id="uPhoto" accept="image/jpeg,image/*" onchange="resetUploadStep()">
   <div class="kv" style="margin-top:6px;color:#52626f">改善日期自動讀取照片拍攝日期，不用另外填。</div>
