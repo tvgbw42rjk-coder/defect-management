@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/25 01:11）</title>
+<title>缺失改善管理（線上版 2026/12/25 01:25）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -101,7 +101,8 @@ textarea{min-height:64px}
 #upForm h3{font-size:20px}
 #upForm .upfile{font-size:20px}
 #upForm .updateline{font-size:20px;line-height:1.5}
-#upForm .msg{font-size:20px;line-height:1.5}
+#upForm .msg{font-size:20px;line-height:1.5;white-space:pre-line}
+#upForm .msg.bigup{font-size:24px;font-weight:800;text-align:center;padding:16px 12px;line-height:1.6}
 #upForm #uTodayLabel{font-size:20px}
 #upForm #uToday{width:36px;height:36px;flex:none;transform:scale(2.2);margin:14px 18px 14px 14px;accent-color:#0b5cad}
 #upForm #uDateWrap label{font-size:20px}
@@ -202,7 +203,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 01:11）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 01:25）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -210,7 +211,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 01:11）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 01:25）</h1>
 <div class="sub">線上版：資料存在雲端（Supabase），手機與桌機即時同步；機關／巡查登入使用，廠商用專屬連結免登入、只看得到指派給自己類別的缺失。</div>
 <div class="bar">
 <span id="userLabel"></span>
@@ -882,7 +883,7 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
    </div>
   </div>
   <div class="msg" id="upMsg"></div>
-  <button class="btn green upsubmit" type="submit">送出改善成果</button>
+  <button class="btn green upsubmit" id="upSubmitBtn" type="submit">送出改善成果</button>
   <label>改善說明（可不填）</label><textarea id="uNote" placeholder="實際改善內容（可不填）"></textarea>
   <div class="kv">建議改善方式：<b>${esc(m.method||"（未填）")}</b></div></form>`:"";
  let h=`<button class="close" onclick="closeDetail()">✕</button>
@@ -1090,8 +1091,17 @@ function onUploadPhotoChange(input){const n=document.getElementById("uPhotoName"
   }
  }
  resetUploadStep();}
-async function submitUpload(id){const d=SEED.find(x=>x.id===id),s=state[id],msg=document.getElementById("upMsg");
+var uploadInProgress=false;
+async function submitUpload(id){if(uploadInProgress)return;
+ const d=SEED.find(x=>x.id===id),s=state[id],msg=document.getElementById("upMsg");
+ const btn=document.getElementById("upSubmitBtn");
  const fail=t=>{msg.className="msg err";msg.textContent=t;};
+ const setUploading=()=>{uploadInProgress=true;
+  if(btn){btn.disabled=true;btn.textContent="上傳中…請等待，不要離開";}
+  msg.className="msg warn bigup";
+  msg.textContent="《請等待5秒上傳！！！》\n確認施工後照片上傳完成再離開";};
+ const restoreBtn=()=>{uploadInProgress=false;
+  if(btn){btn.disabled=false;btn.textContent="送出改善成果";}};
  const note=document.getElementById("uNote").value.trim();
  const file=document.getElementById("uPhoto").files[0];
  if(!file)return fail("請選擇改善後照片。");
@@ -1114,7 +1124,7 @@ async function submitUpload(id){const d=SEED.find(x=>x.id===id),s=state[id],msg=
    toggleImproveDateInput();
    msg.className="msg warn";
    msg.textContent=capture?"請確認後再按一次「送出改善成果」。"
-    :"不是請取消勾選 ！（並輸入日期）再按一次「送出改善成果」。";
+    :"不是今日完成 《請取消勾選》\n輸入完成日期再按送出！\n按送出後 《請等待5秒上傳！！！》\n確認施工後照片上傳完成再離開";
    return;}}
  const hash=await fileHash(file);
  const dup=SEED.find(x=>x.id!==id&&state[x.id].submission&&state[x.id].submission.hash===hash);
@@ -1129,6 +1139,7 @@ async function submitUpload(id){const d=SEED.find(x=>x.id===id),s=state[id],msg=
    improveDate=r.iso;}}
  const photoPath="after/"+id+"/"+hash.slice(0,32)+".jpg";
  let photo;
+ setUploading();
  try{
   if(vendorToken){
    const up=await vendorApi("upload_url",{defect_id:id,hash});
@@ -1139,7 +1150,7 @@ async function submitUpload(id){const d=SEED.find(x=>x.id===id),s=state[id],msg=
   }else{
    photo=await uploadToBucket(photoPath,file,file.type||"image/jpeg");
   }
- }catch(e){return fail("照片上傳雲端失敗："+e.message+"，請檢查網路後重試。");}
+ }catch(e){restoreBtn();return fail("照片上傳雲端失敗："+e.message+"，請檢查網路後重試。");}
  s.submission={photo,photoPath,improveDate,note,distance,
   captureTime:verified?fmtDT(capture.toISOString()):"",
   captureTimeISO:verified?capture.toISOString():"",hash,
@@ -1149,14 +1160,18 @@ async function submitUpload(id){const d=SEED.find(x=>x.id===id),s=state[id],msg=
   ?`${s.vendor}上傳改善照片（原檔已驗證），改善日期 ${fmtGreg(improveDate)}，距缺失點 ${Math.round(distance)} 公尺，待機關確認`
   :`${s.vendor}上傳改善照片（非原檔・無座標未驗證），改善日期 ${fmtGreg(improveDate)}，待機關確認`);
  try{await persistDefect(id);}
- catch(e){if(!vendorToken)await sb.storage.from(PHOTO_BUCKET).remove([photoPath]).catch(()=>{});
+ catch(e){uploadInProgress=false;
+  if(!vendorToken)await sb.storage.from(PHOTO_BUCKET).remove([photoPath]).catch(()=>{});
   await loadDefects().catch(()=>{});renderAll();openDetail(id);
   const m2=document.getElementById("upMsg");
   const dupMsg=/duplicate|unique/i.test(e.message||"")
    ?"同一張照片已交過其他缺失，不能重複交不同缺失，請重新拍攝。"
    :"送出失敗（雲端未更新）："+e.message;
   if(m2){m2.className="msg err";m2.textContent=dupMsg;}return;}
+ uploadInProgress=false;
  renderAll();openDetail(id);
+ const m3=document.getElementById("upMsg");
+ if(m3){m3.className="msg ok bigup";m3.textContent="✅ 施工後照片上傳完成，可以離開";}
 }
 async function review(id,ok){const s=state[id],msg=document.getElementById("revMsg");
  if(ok){s.status="已完成";logHist(s,"機關確認完成");}
