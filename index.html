@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/25 01:08）</title>
+<title>缺失改善管理（線上版 2026/12/25 01:11）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -202,7 +202,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 01:08）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 01:11）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -210,7 +210,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 01:08）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 01:11）</h1>
 <div class="sub">線上版：資料存在雲端（Supabase），手機與桌機即時同步；機關／巡查登入使用，廠商用專屬連結免登入、只看得到指派給自己類別的缺失。</div>
 <div class="bar">
 <span id="userLabel"></span>
@@ -423,7 +423,8 @@ function subVerifyHtml(sub){const t=subVerifyText(sub);if(!t)return "";
 function parseDateInput(str){
  const t=String(str==null?"":str).trim();
  if(!t)return{iso:""};
- const mm=t.match(/^(\d{2,4})[.\/-](\d{1,2})[.\/-](\d{1,2})$/);
+ let mm=t.match(/^(\d{2,4})[.\/-](\d{1,2})[.\/-](\d{1,2})$/);
+ if(!mm){const d=t.replace(/\s/g,"");if(/^\d{7}$/.test(d))mm=[d,d.slice(0,3),d.slice(3,5),d.slice(5,7)];else if(/^\d{8}$/.test(d))mm=[d,d.slice(0,4),d.slice(4,6),d.slice(6,8)];}
  if(!mm)return{error:"日期格式請用民國年月日輸入，例：116.5.1"};
  let y=+mm[1];const mo=+mm[2],da=+mm[3];
  if(y<1000)y+=1911; // 民國年
