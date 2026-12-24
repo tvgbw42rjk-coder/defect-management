@@ -360,12 +360,12 @@ async function uploadToBucket(path,body,contentType){
  const urls=await signedUrlMap([path]);
  return urls[path]||"";
 }
-function downscaleBlob(file,maxDim){return new Promise((res,rej)=>{
+function downscaleBlob(file,maxDim,quality){return new Promise((res,rej)=>{
  const img=new Image(),url=URL.createObjectURL(file);
  img.onload=()=>{const sc=Math.min(1,maxDim/Math.max(img.width,img.height));
   const c=document.createElement("canvas");c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
   c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);
-  c.toBlob(b=>b?res(b):rej(new Error("照片處理失敗")),"image/jpeg",0.82);};
+  c.toBlob(b=>b?res(b):rej(new Error("照片處理失敗")),"image/jpeg",quality||0.82);};
  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("照片讀取失敗"));};
  img.src=url;});}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -1134,11 +1134,11 @@ function xlsxCrc32(bytes){
  for(let i=0;i<bytes.length;i++)crc=table[(crc^bytes[i])&0xFF]^(crc>>>8);
  return (crc^0xFFFFFFFF)>>>0;
 }
-function xlsxZip(files){ // files: [{name, text}] stored（不壓縮）
+function xlsxZip(files){ // files: [{name, text|data:Uint8Array}] stored（不壓縮）
  const enc=new TextEncoder(),chunks=[],central=[];let offset=0;
  const u16=v=>[v&255,(v>>>8)&255],u32=v=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];
  for(const f of files){
-  const name=enc.encode(f.name),data=enc.encode(f.text),crc=xlsxCrc32(data);
+  const name=enc.encode(f.name),data=f.data||enc.encode(f.text),crc=xlsxCrc32(data);
   const local=new Uint8Array([].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),
    u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0)));
   chunks.push(local,name,data);
@@ -1152,7 +1152,16 @@ function xlsxZip(files){ // files: [{name, text}] stored（不壓縮）
  for(const c of chunks.concat(central,[end])){out.set(c,p);p+=c.length;}
  return out;
 }
-function buildReportXlsx(){
+async function fetchReportPhoto(url){
+ if(!url)throw new Error("無照片");
+ const res=await fetch(url);if(!res.ok)throw new Error("照片下載失敗 "+res.status);
+ let blob=await res.blob();
+ try{blob=await downscaleBlob(blob,360,0.8);}catch(e){/* 縮圖失敗用原圖 */}
+ const bytes=new Uint8Array(await blob.arrayBuffer());
+ const isPng=bytes[0]===0x89&&bytes[1]===0x50;
+ return {bytes,ext:isPng?"png":"jpg"};
+}
+async function buildReportXlsx(){
  const rows=filtered();
  const escX=v=>String(v==null?"":v).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"")
   .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -1169,24 +1178,39 @@ function buildReportXlsx(){
  const vdCount=v=>rows.filter(d=>(state[d.id].vendor||"未指派")===v).length;
  const summary1="狀態統計："+["已指派未改善","待確認","已完成","退回重改","待會勘"].map(st=>`${st} ${stCount(st)} 處`).join("　｜　");
  const summary2="指派統計："+VENDORS.concat(["未指派"]).map(v=>`${v} ${vdCount(v)} 處`).join("　｜　");
- const head=["項次","邊坡序","邊坡名稱","座標精確里程","邊坡分級／型態","缺失說明（照片備註）","巡查日期","會勘日期","建議改善方式","指派改善","改善期限","狀態","改善日期","照片驗證"];
- const widths=[6,8,34,22,22,30,11,11,30,11,11,14,11,24];
+ const head=["項次","邊坡序","邊坡名稱","座標精確里程","邊坡分級／型態","缺失說明（照片備註）","巡查日期","會勘日期","建議改善方式","指派改善","改善期限","狀態","改善日期","照片驗證","改善前照片","改善後照片"];
+ const widths=[6,8,34,22,22,30,11,11,30,11,11,14,11,24,18,18];
  const NC=head.length,lastCol=colName(NC-1),lastRow=5+rows.length;
  const statusStyle={"待會勘":ST.stWait,"已指派未改善":ST.stAssigned,"待確認":ST.stReview,"已完成":ST.stDone,"退回重改":ST.stReturn};
+ // 改善前／後照片：下載縮圖後嵌入 xlsx；單張失敗不擋整份報表
+ const photoJobs=[];
+ rows.forEach((d,i)=>{const sub=state[d.id].submission;
+  photoJobs.push({i,col:14,url:d.photo||""});
+  photoJobs.push({i,col:15,url:sub&&sub.photo?sub.photo:"",noneText:"尚未上傳"});});
+ const photos=new Map(); // "i,col" -> {bytes,ext} | {error} | {none}
+ let jobIdx=0;
+ await Promise.all(Array.from({length:Math.min(6,photoJobs.length)},async()=>{
+  while(jobIdx<photoJobs.length){const job=photoJobs[jobIdx++],key=job.i+","+job.col;
+   if(!job.url){photos.set(key,job.noneText?{none:job.noneText}:{error:1});continue;}
+   try{photos.set(key,await fetchReportPhoto(job.url));}
+   catch(e){photos.set(key,{error:1});}}}));
+ const photoCellText=(i,col)=>{const ph=photos.get(i+","+col);
+  return ph&&ph.bytes?"":ph&&ph.none?ph.none:"照片載入失敗";};
  const body=rows.map((d,i)=>{const s=state[d.id],m=s.meeting||{},sub=s.submission||{};
   const cl=centrelineOf(d),sp=slopeOf(d),r=6+i,alt=i%2;
   const grade=sp?`${sp.grade}級${sp.priority?"・優先關注":""}・${sp.type}（邊坡序${sp.seq}）`:"";
   const vals=[i+1,sp?sp.seq:"",displaySlope(d),cl?`${cl.route} ${cl.dirText} ${cl.mileageStr}`:"",grade,
    d.remark||"",fmtGreg(d.patrol_date),fmtGreg(m.date),m.method||"",s.vendor||"未指派",
-   fmtGreg(s.deadline),s.status,fmtGreg(sub.improveDate),subVerifyText(sub)];
+   fmtGreg(s.deadline),s.status,fmtGreg(sub.improveDate),subVerifyText(sub),
+   photoCellText(i,14),photoCellText(i,15)];
   const styles=[alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,
    alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,
-   alt?ST.cAlt:ST.c,statusStyle[s.status]||(alt?ST.cAlt:ST.c),alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c];
-  return `<row r="${r}">`+vals.map((v,c)=>cell(r,c,v,styles[c])).join("")+`</row>`;}).join("\n");
+   alt?ST.cAlt:ST.c,statusStyle[s.status]||(alt?ST.cAlt:ST.c),alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c];
+  return `<row r="${r}" ht="90" customHeight="1">`+vals.map((v,c)=>cell(r,c,v,styles[c])).join("")+`</row>`;}).join("\n");
  const mergedRow=(r,h,v,style)=>`<row r="${r}" ht="${h}" customHeight="1">${cell(r,0,v,style)}`+
   Array.from({length:NC-1},(_,c)=>cell(r,c+1,"",style)).join("")+`</row>`;
  const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
 <sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
 <dimension ref="A1:${lastCol}${lastRow}"/>
 <sheetViews><sheetView workbookViewId="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A6" sqref="A6"/></sheetView></sheetViews>
@@ -1204,6 +1228,7 @@ ${body}
 <mergeCells count="4"><mergeCell ref="A1:${lastCol}1"/><mergeCell ref="A2:${lastCol}2"/><mergeCell ref="A3:${lastCol}3"/><mergeCell ref="A4:${lastCol}4"/></mergeCells>
 <pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
 <pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+<drawing r:id="rId1"/>
 </worksheet>`;
  const font=(sz,bold,color)=>`<font>${bold?"<b/>":""}<sz val="${sz}"/><color rgb="FF${color}"/><name val="微軟正黑體"/></font>`;
  const fill=c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor rgb="FF${c}"/></patternFill></fill>`;
@@ -1224,16 +1249,31 @@ ${body}
 <sheets><sheet name="缺失改善情形" sheetId="1" r:id="rId1"/></sheets>
 <definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'缺失改善情形'!$1:$5</definedName></definedNames>
 </workbook>`;
+ const media=[],anchors=[];let imgNo=0;
+ rows.forEach((d,i)=>{[14,15].forEach(col=>{const ph=photos.get(i+","+col);
+  if(!ph||!ph.bytes)return;imgNo++;
+  const name=`xl/media/image${imgNo}.${ph.ext}`;
+  media.push({name,data:ph.bytes,rId:"rId"+imgNo});
+  anchors.push(`<xdr:oneCellAnchor><xdr:from><xdr:col>${col}</xdr:col><xdr:colOff>47625</xdr:colOff><xdr:row>${5+i}</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from><xdr:ext cx="${110*9525}" cy="${82*9525}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${imgNo+1}" name="image${imgNo}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${imgNo}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${110*9525}" cy="${82*9525}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`);});});
+ const drawing=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${anchors.join("")}</xdr:wsDr>`;
+ const drawingRels=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${media.map(m=>`<Relationship Id="${m.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${m.name.split("/").pop()}"/>`).join("")}</Relationships>`;
  return xlsxZip([
   {name:"[Content_Types].xml",text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`},
   {name:"_rels/.rels",text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
   {name:"xl/workbook.xml",text:workbook},
   {name:"xl/_rels/workbook.xml.rels",text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
   {name:"xl/worksheets/sheet1.xml",text:sheet},
-  {name:"xl/styles.xml",text:styles}]);
+  {name:"xl/styles.xml",text:styles},
+  {name:"xl/worksheets/_rels/sheet1.xml.rels",text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`},
+  {name:"xl/drawings/drawing1.xml",text:drawing},
+  {name:"xl/drawings/_rels/drawing1.xml.rels",text:drawingRels}]
+  .concat(media.map(m=>({name:m.name,data:m.data}))));
 }
 // ---- 照片比對報表（給長官看）：全螢幕列印版面，改善前／後照片並排 ----
 // 依目前篩選條件與身分（廠商只看自己被指派的）；未上傳改善後照片顯示灰色佔位框。
@@ -1298,10 +1338,15 @@ function initFilters(){
  document.getElementById("logoutBtn").addEventListener("click",async()=>{
   if(vendorToken){location.href=location.pathname;return;}
   await sb.auth.signOut();location.reload();});
- document.getElementById("reportBtn").addEventListener("click",()=>{
-  const blob=new Blob([buildReportXlsx()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
-  const a=document.createElement("a");a.href=URL.createObjectURL(blob);
-  a.download="邊坡巡查缺失改善情形表_"+todayStr().replace(/-/g,"")+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);});
+ document.getElementById("reportBtn").addEventListener("click",async()=>{
+  const btn=document.getElementById("reportBtn"),oldText=btn.textContent;
+  btn.disabled=true;btn.textContent="產生報表中（下載照片）…";
+  try{
+   const blob=new Blob([await buildReportXlsx()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+   a.download="邊坡巡查缺失改善情形表_"+todayStr().replace(/-/g,"")+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  }catch(e){alert("報表產生失敗："+(e&&e.message?e.message:e));}
+  finally{btn.disabled=false;btn.textContent=oldText;}});
  document.getElementById("exportBtn").addEventListener("click",()=>{
   const head=["編號","序","類別","邊坡名稱","巡查日期","備註","緯度","經度","座標精確里程路線","座標精確里程","距中心線公尺","邊坡序號","邊坡分級","優先關注","邊坡型態","狀態","指派改善","改善期限","會勘日期","建議改善方式","改善日期","照片距缺失點(公尺)","照片驗證","退回原因"];
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
