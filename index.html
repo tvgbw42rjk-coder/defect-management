@@ -504,11 +504,17 @@ function slopeOf(d){
  }
  slopeCache.set(d.id,found);return found;
 }
-function slopeGradeText(d){const sp=slopeOf(d);if(!sp)return"未對應邊坡";
+function slopeGradeText(d){const sp=slopeOf(d);if(!sp)return"";
  const fmtM=m=>`${Math.floor(m/1000)}K+${String(m%1000).padStart(3,"0")}`;
  const range=sp.start!=null?`，${fmtM(sp.start)}~${fmtM(sp.end)}`:"";
  return `${sp.grade}級邊坡${sp.priority?"・優先關注":""}（邊坡序${sp.seq}${range}）`;}
-function slopeTypeText(d){const sp=slopeOf(d);return sp?sp.type:"未對應邊坡";}
+function slopeTypeText(d){const sp=slopeOf(d);return sp?sp.type:"";}
+function displaySlope(d){const name=displaySlope(d),sp=slopeOf(d);
+ const rangeRe=/\d+k\d+m?\s*[~～-]\s*\d+k\d+m?/i;
+ if(sp&&sp.start!=null){const f=m=>Math.floor(m/1000)+"k"+(m%1000)+"m";
+  return rangeRe.test(name)?name.replace(rangeRe,f(sp.start)+"~"+f(sp.end)):name+" "+f(sp.start)+"~"+f(sp.end);}
+ if(!sp)return name.replace(rangeRe,"").replace(/\s+/g," ").trim();
+ return name;}
 function slopeLines(d){return `<b>邊坡分級</b> ${esc(slopeGradeText(d))}<br><b>邊坡型態</b> ${esc(slopeTypeText(d))}<br>`;}
 // ---- maps: lazy-init only when shown (overview / detail), never on load ----
 // 底圖定義與 GPS 圖台桌機 v85 baseMapDefs 相同（URL/options 照抄）；OSM 沿用試用版原有定義
@@ -545,7 +551,7 @@ function switchBasemap(key){
 function thumbFallback(img,id){img.onerror=null;const d=SEED.find(x=>x.id===id);if(d&&img.src!==d.photo)img.src=d.photo;}
 function detailFallback(img,id){img.onerror=null;const d=SEED.find(x=>x.id===id);if(d&&d.thumb)img.src=d.thumb;}
 function popupHTML(d){const s=state[d.id];
- return `<div class="pop"><img src="${d.thumb||d.photo}" alt="" decoding="async" onerror="thumbFallback(this,${d.id})"><b>序${esc(d.seq)}｜${esc(d.remark)}</b><br>${esc(cleanSlope(d.slope))}<br>狀態：${esc(s.status)}${s.vendor?"｜指派 "+s.vendor:""}<br><a href="#" onclick="openDetail(${d.id});return false;">查看詳情／辦理</a>　<a class="nav" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}">🧭導航</a></div>`;}
+ return `<div class="pop"><img src="${d.thumb||d.photo}" alt="" decoding="async" onerror="thumbFallback(this,${d.id})"><b>序${esc(d.seq)}｜${esc(d.remark)}</b><br>${esc(displaySlope(d))}<br>狀態：${esc(s.status)}${s.vendor?"｜指派 "+s.vendor:""}<br><a href="#" onclick="openDetail(${d.id});return false;">查看詳情／辦理</a>　<a class="nav" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}">🧭導航</a></div>`;}
 // ===== 圖台畫面（獨立全螢幕，之後圖層功能在這裡延伸）=====
 let msMap=null,msMarkers=[],msList=[],msIdx=-1,msCat="",msMode="overview";
 function openMapScreen(mode,startId){
@@ -701,7 +707,7 @@ function renderMsCard(){
  const d=msList[msIdx],s=state[d.id],m=s.meeting||{};
  el.innerHTML=`<img src="${d.thumb||d.photo}" alt="缺失照片" decoding="async" onerror="thumbFallback(this,${d.id})">
  <div id="msCardInfo"><div class="t">序${esc(d.seq)}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
- <div class="m">${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br>${esc(cleanSlope(d.slope))}<br>${slopeLines(d)}<b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}
+ <div class="m">${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br>${esc(displaySlope(d))}<br>${slopeLines(d)}<b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}
  ${s.vendor?`<br>指派 ${esc(s.vendor)}`:""}${s.deadline?`｜期限 ${esc(fmtGreg(s.deadline))}`:""}
  ${m.method?`<br><b>建議改善方式</b> ${esc(m.method)}`:""}
  <br><a class="nav" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}">🧭 Google 地圖導航</a></div></div>
@@ -764,7 +770,7 @@ function renderList(){
   return `<div class="item${d.id===selectedId?" sel":""}" onclick="pick(${d.id})">
    <span class="thumbwrap" title="點照片看圖台" onclick="event.stopPropagation();openMapFromPhoto(${d.id})"><img class="thumb" src="${d.thumb||d.photo}" alt="缺失照片" loading="lazy" decoding="async" onerror="thumbFallback(this,${d.id})"><span class="hint">🗺 圖台</span></span>
    <div><div class="t">序${esc(d.seq)}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
-   <div class="m">${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br>${esc(cleanSlope(d.slope))}<br>${slopeLines(d)}<b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}${s.vendor?`<br>指派 ${esc(s.vendor)}`:""}${s.deadline?`｜期限 ${esc(fmtGreg(s.deadline))}${od?"（已逾期）":""}`:""}</div></div></div>`;}).join("")
+   <div class="m">${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br>${esc(displaySlope(d))}<br>${slopeLines(d)}<b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}${s.vendor?`<br>指派 ${esc(s.vendor)}`:""}${s.deadline?`｜期限 ${esc(fmtGreg(s.deadline))}${od?"（已逾期）":""}`:""}</div></div></div>`;}).join("")
   :`<div class="item">目前身分看不到符合條件的缺失。${VENDORS.includes(role)?"（"+role+"只看得到機關指派給自己的，尚未指派時清單是空的）":""}</div>`;
 }
 function pick(id){openDetail(id);}
@@ -832,7 +838,7 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
  </div><div class="autohint">按上一筆／下一筆（或關閉）會自動存檔，不用先按存檔及指派。</div><div class="msg" id="dispatchMsg"></div></div>`:""}
  ${uploadHtml}
  <div class="kv"><b>類別</b> ${esc(d.category)}　<b>巡查日期</b> ${esc(fmtGreg(d.patrol_date))}<br>
- <b>邊坡</b> ${esc(cleanSlope(d.slope))}<br>
+ <b>邊坡</b> ${esc(displaySlope(d))}<br>
  <b>座標</b> ${d.lat}, ${d.lng}　<a class="nav" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}">🧭 Google 地圖導航</a><br>
  ${slopeLines(d)}<b>座標精確里程</b> ${esc(centrelineText(d))}<br>
  <b>照片備註</b> ${esc(d.remark||"（無）")}<br>
@@ -1095,10 +1101,10 @@ function buildReportXls(){
  const border=`<Borders>${["Left","Top","Right","Bottom"].map(p=>`<Border ss:Position="${p}" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B4C2CF"/>`).join("")}</Borders>`;
  const body=rows.map((d,i)=>{const s=state[d.id],m=s.meeting||{},sub=s.submission||{};
   const cl=centrelineOf(d),sp=slopeOf(d);
-  const grade=sp?`${sp.grade}級${sp.priority?"・優先關注":""}・${sp.type}（邊坡序${sp.seq}）`:"未對應邊坡";
+  const grade=sp?`${sp.grade}級${sp.priority?"・優先關注":""}・${sp.type}（邊坡序${sp.seq}）`:"";
   const alt=i%2?"Alt":"";
   return `<Row ss:AutoFitHeight="1">`+
-   cell(i+1,"c"+alt,"Number")+cell(d.seq,"c"+alt)+cell(cleanSlope(d.slope),"l"+alt)+
+   cell(i+1,"c"+alt,"Number")+cell(d.seq,"c"+alt)+cell(displaySlope(d),"l"+alt)+
    cell(cl?`${cl.route} ${cl.dirText} ${cl.mileageStr}`:"","c"+alt)+cell(grade,"c"+alt)+
    cell(d.remark||"","l"+alt)+cell(fmtGreg(d.patrol_date),"c"+alt)+cell(fmtGreg(m.date),"c"+alt)+
    cell(m.method||"","l"+alt)+cell(s.vendor||"未指派","c"+alt)+cell(fmtGreg(s.deadline),"c"+alt)+
@@ -1152,7 +1158,7 @@ function buildPhotoReport(){
   return `<section class="rblock">
   <div class="rhead">項次 ${i+1}　序${esc(d.seq)}｜${esc(d.remark||"")}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
   <div class="rkv">
-  ${kv("邊坡名稱",cleanSlope(d.slope))}
+  ${kv("邊坡名稱",displaySlope(d))}
   ${kv("座標精確里程",centrelineText(d))}
   ${kv("邊坡分級",slopeGradeText(d))}
   ${kv("邊坡型態",slopeTypeText(d))}
@@ -1207,8 +1213,8 @@ function initFilters(){
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
   const lines=[head.map(q).join(",")].concat(SEED.filter(visible).map(d=>{const s=state[d.id],m=s.meeting||{},sub=s.submission||{};
    const cl=centrelineOf(d),sp=slopeOf(d);
-   return [d.id,d.seq,d.category,cleanSlope(d.slope),fmtGreg(d.patrol_date),d.remark,d.lat,d.lng,
-    cl?cl.route+cl.dirText:"",cl?cl.mileageStr:"",cl?cl.distM:"",sp?sp.seq:"未對應邊坡",sp?sp.grade+"級":"",sp?(sp.priority?"優先關注":""):"",sp?sp.type:"",s.status,s.vendor,fmtGreg(s.deadline),
+   return [d.id,d.seq,d.category,displaySlope(d),fmtGreg(d.patrol_date),d.remark,d.lat,d.lng,
+    cl?cl.route+cl.dirText:"",cl?cl.mileageStr:"",cl?cl.distM:"",sp?sp.seq:"",sp?sp.grade+"級":"",sp?(sp.priority?"優先關注":""):"",sp?sp.type:"",s.status,s.vendor,fmtGreg(s.deadline),
     fmtGreg(m.date),m.method||"",fmtGreg(sub.improveDate),
     sub.distance!=null?Math.round(sub.distance):"",s.returnReason].map(q).join(",");}));
   const blob=new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
