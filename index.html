@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/25 01:30）</title>
+<title>缺失改善管理（線上版 2026/12/25 01:46）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -65,7 +65,7 @@ main{max-width:920px;margin:0 auto;padding:0 0 10px}
 .msnav button{font-size:16px;font-weight:700;padding:11px 18px;border:0;border-radius:8px;background:#14406b;color:#fff;cursor:pointer;min-width:104px}
 .msnav button:disabled{background:#b9c6d2;color:#5b6b78;cursor:default}
 #msCounter{text-align:center;font-size:13px;color:#52626f;font-weight:700}
-#msDetailBtn{background:#fff;color:#14406b;border:1px solid #14406b}
+#msDetailBtn{background:#f07d00;color:#fff;border:0;font-weight:800}
 footer{padding:6px 14px;font-size:12px;color:#52626f;background:#eef2f5}
 .modal{position:fixed;inset:0;background:rgba(15,30,45,.55);display:none;z-index:2000;overflow-y:auto;padding:14px}
 .modal.open{display:block}
@@ -203,7 +203,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 01:30）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 01:46）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -211,7 +211,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 01:30）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 01:46）</h1>
 <div class="sub">線上版：資料存在雲端（Supabase），手機與桌機即時同步；機關／巡查登入使用，廠商用專屬連結免登入、只看得到指派給自己類別的缺失。</div>
 <div class="bar">
 <span id="userLabel"></span>
@@ -239,16 +239,13 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <div id="list"></div>
 </section>
 </main>
-<footer>管理畫面看缺失照片與資訊，點照片進圖台畫面（上一筆／下一筆切換），「點位總覽」也在圖台看該類別全部點位；圖台底圖與 GPS 圖台相同（國土測繪 EMAP／EMAP6 門牌／PHOTO2 正射／魯地圖／Esri 衛星／OpenStreetMap，需要網路），缺失資料與照片存在雲端，登入後依權限顯示。改善照片原檔座標距缺失點超過 100 公尺會擋下，請重新選擇照片或重新拍攝。座標精確里程與距離依 GPS 圖台內建國1／國4 百公尺里程中心線投影推算。</footer>
+<footer>管理畫面看缺失照片與資訊，點照片進圖台畫面（上一筆／下一筆切換），「點位總覽」也在圖台看該類別全部點位；圖台底圖為 Google 衛星影像（需要網路），百公尺里程與排水設施預設開啟，缺失資料與照片存在雲端，登入後依權限顯示。改善照片原檔座標距缺失點超過 100 公尺會擋下，請重新選擇照片或重新拍攝。座標精確里程與距離依 GPS 圖台內建國1／國4 百公尺里程中心線投影推算。</footer>
 <div id="mapScreen">
 <div class="mshead">
 <button id="msBack" type="button" onclick="closeMapScreen()">← 返回管理</button><h2>🗺 圖台</h2>
 <div class="mscats" id="msCats"></div>
-<div style="margin-top:8px"><label style="margin:0;color:#fff;font-size:13.5px">底圖 <select id="msBasemap" onchange="switchBasemap(this.value)" style="font-size:14px;padding:6px 8px;border-radius:6px;border:1px solid #9db8cf;max-width:100%"><option value="nlsc-emap" selected>🗺️ 國土測繪 通用電子地圖（等高線+門牌）EMAP</option><option value="nlsc-emap6">🗺️ 國土測繪 通用電子地圖（+門牌）EMAP6</option><option value="nlsc-photo">🇹🇼 國土測繪 正射影像 PHOTO2</option><option value="rudy">⛰️ 魯地圖 MOI.OSM Taiwan TOPO</option><option value="esri-sat">🛰️ Esri 衛星影像</option><option value="osm">OpenStreetMap</option></select></label></div>
-<div class="mslayers">
-<label><input type="checkbox" id="msMileageToggle" checked onchange="toggleMileageLayer(this.checked)">百公尺里程</label>
-<label><input type="checkbox" id="msDrainageToggle" onchange="toggleDrainageLayer(this.checked)">排水設施（測量）</label>
-</div>
+<input type="checkbox" id="msMileageToggle" checked hidden>
+<input type="checkbox" id="msDrainageToggle" checked hidden>
 <div id="msLayerMsg"></div>
 <div id="msInfo"></div>
 </div>
@@ -564,27 +561,15 @@ function unfinishedSlopeSummary(rows){const un=rows.filter(d=>state[d.id].status
 function slopeLines(d){return `<b>邊坡分級</b> ${esc(slopeGradeText(d))}<br><b>邊坡型態</b> ${esc(slopeTypeText(d))}<br>`;}
 function coordNavHtml(d,stop){return `<b>座標</b> ${d.lat}, ${d.lng}　<a class="nav" target="_blank" rel="noopener"${stop?' onclick="event.stopPropagation()"':""} href="https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}">🧭 Google 地圖導航</a>`;}
 // ---- maps: lazy-init only when shown (overview / detail), never on load ----
-// 底圖定義與 GPS 圖台桌機 v85 baseMapDefs 相同（URL/options 照抄）；OSM 沿用試用版原有定義
+// 底圖：Google 衛星混合高解析（lyrs=y，含道路/地名標籤）
 const BASEMAP_DEFS={
- "nlsc-emap":()=>L.tileLayer("https://wmts.nlsc.gov.tw/wmts/EMAP/default/GoogleMapsCompatible/{z}/{y}/{x}",{
-  maxNativeZoom:19,maxZoom:21,attribution:"© 內政部國土測繪中心"}),
- "nlsc-emap6":()=>L.tileLayer("https://wmts.nlsc.gov.tw/wmts/EMAP6/default/GoogleMapsCompatible/{z}/{y}/{x}",{
-  maxNativeZoom:19,maxZoom:21,attribution:"© 內政部國土測繪中心"}),
- "nlsc-photo":()=>L.tileLayer("https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/{z}/{y}/{x}",{
-  maxNativeZoom:19,maxZoom:21,attribution:"© 內政部國土測繪中心"}),
- "rudy":()=>L.tileLayer("https://tiles.rudymap.tw/latest/{z}/{x}/{y}{r}.png",{
-  minNativeZoom:7,maxNativeZoom:18,maxZoom:21,
-  attribution:'© <a href="https://rudymap.tw/" target="_blank" rel="noopener">魯地圖 MOI.OSM Taiwan TOPO</a> · © OpenStreetMap contributors'}),
- "esri-sat":()=>L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{
-  maxNativeZoom:19,maxZoom:21,
-  attribution:"Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"}),
- "osm":()=>L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"})
+ "google-sat":()=>L.tileLayer("https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",{
+  subdomains:["0","1","2","3"],maxZoom:20,attribution:"© Google"})
 };
-let baseKey="nlsc-emap",baseLayer=null;
+let baseKey="google-sat",baseLayer=null;
 try{const saved=localStorage.getItem("defectTrialBasemap");if(saved&&BASEMAP_DEFS[saved])baseKey=saved;}catch(e){}
 function baseLayers(map){
  baseLayer=BASEMAP_DEFS[baseKey]().addTo(map);
- const sel=document.getElementById("msBasemap");if(sel)sel.value=baseKey;
 }
 function switchBasemap(key){
  if(!BASEMAP_DEFS[key])return;
@@ -614,12 +599,15 @@ function openMapScreen(mode,startId){
   if(msIdx<0){const d=SEED.find(x=>x.id===startId);msList=d?[d]:[];msIdx=msList.length?0:-1;}
  }
  document.getElementById("mapScreen").classList.add("open");
- if(!msMap){msMap=L.map("msMap",{maxZoom:21,minZoom:6,preferCanvas:true});
+ if(!msMap){msMap=L.map("msMap",{maxZoom:20,minZoom:6,preferCanvas:true});
   msMap.createPane("drainagePane");msMap.getPane("drainagePane").style.zIndex=350;
   msMap.createPane("mileagePane");msMap.getPane("mileagePane").style.zIndex=620;
   baseLayers(msMap);
   msMap.on("moveend zoomend",updateMileageLayer);}
+ const mt=document.getElementById("msMileageToggle");if(mt)mt.checked=true;
+ const dt=document.getElementById("msDrainageToggle");if(dt)dt.checked=true;
  renderMapScreen(true);
+ toggleDrainageLayer(true);
 }
 function openOverview(){openMapScreen("overview");}
 async function openMapFromPhoto(id){if(!(await closeDetail()))return;openMapScreen("single",id);}
@@ -635,7 +623,7 @@ function msSelect(idx,fly){
  msIdx=idx;selectedId=msList[idx].id;
  renderMapMarkers();renderMsCard();renderList();
  if(fly&&msMap){const d=msList[idx];
-  msMap.flyTo([d.lat,d.lng],Math.max(msMap.getZoom()||16,16),{duration:.6});}
+  msMap.flyTo([d.lat,d.lng],18,{duration:.6});}
 }
 function msPrev(){msSelect(msIdx-1,true);}
 function msNext(){msSelect(msIdx+1,true);}
@@ -650,7 +638,7 @@ function renderMapScreen(fit){
  setTimeout(()=>{if(!msMap)return;msMap.invalidateSize();
   if(fit){
    if(msMode==="overview"&&msList.length>1)msMap.fitBounds(msList.map(d=>[d.lat,d.lng]),{padding:[35,35]});
-   else if(msIdx>=0){const d=msList[msIdx];msMap.setView([d.lat,d.lng],16);}
+   else if(msIdx>=0){const d=msList[msIdx];msMap.setView([d.lat,d.lng],18);}
   }
   updateMileageLayer();},60);
 }
@@ -660,13 +648,13 @@ function renderMapMarkers(){
  msList.forEach((d,i)=>{const s=state[d.id],cur=i===msIdx;
   const m=L.circleMarker([d.lat,d.lng],{radius:cur?13:9,color:cur?"#14406b":"#fff",weight:cur?3:2,
    fillColor:COLORS[s.status],fillOpacity:.95}).addTo(msMap);
-  m.on("click",()=>msSelect(i,false));
+  m.on("click",()=>msSelect(i,true));
   msMarkers.push(m);});
 }
 // ===== 圖台圖層：百公尺里程標籤＋測量排水設施 =====
 // 里程資料用已內建的 MILEAGE_CHAINS（國1/國4 百公尺點），只畫目前畫面範圍內。
 // 排水設施 GeoJSON 不內嵌（公開 repo）：放私人 bucket layers/miaoli-pai-shui.json，
-// 機關登入用 signed URL、廠商連結經 vendor-api layer_url 取得，勾選才載入。
+// 機關登入用 signed URL、廠商連結經 vendor-api layer_url 取得，開圖台自動載入。
 const DRAINAGE_PATH="layers/miaoli-pai-shui.json";
 const MILEAGE_MIN_ZOOM=15,MILEAGE_MAX_LABELS=400;
 let mileageLayer=null,drainageLayer=null,drainageLoading=false;
@@ -745,7 +733,7 @@ async function toggleDrainageLayer(on){
  }catch(err){
   const toggle=document.getElementById("msDrainageToggle");
   if(toggle)toggle.checked=false;
-  layerMsg("排水設施載入失敗："+(err&&err.message?err.message:err)+"（請確認圖層檔已上傳，稍後再勾選重試）");
+  layerMsg("排水設施載入失敗："+(err&&err.message?err.message:err)+"（請確認圖層檔已上傳，重新開啟圖台重試）");
  }finally{drainageLoading=false;}
 }
 function renderMsCard(){
@@ -761,7 +749,7 @@ function renderMsCard(){
  <button type="button" id="msPrevBtn" onclick="msPrev()"${msIdx<=0?" disabled":""}>▲ 上一筆</button>
  <div id="msCounter">${msIdx+1} / ${msList.length}</div>
  <button type="button" id="msNextBtn" onclick="msNext()"${msIdx>=msList.length-1?" disabled":""}>▼ 下一筆</button>
- <button type="button" id="msDetailBtn" onclick="closeMapScreen();openDetail(${d.id})">管理詳情</button>
+ <button type="button" id="msDetailBtn" onclick="closeMapScreen();openDetail(${d.id})">詳細內容</button>
  </div>`;
 }
 // 會勘路線排序：北向 N133.2→N100.8、南向 S100.8→S166.5、北向 N166.5→N133.2；
