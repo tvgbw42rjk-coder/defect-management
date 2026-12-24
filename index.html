@@ -520,6 +520,7 @@ function displaySlope(d){const name=cleanSlope(d.slope),sp=slopeOf(d);
   return rangeRe.test(name)?name.replace(rangeRe,f(sp.start)+"~"+f(sp.end)):name+" "+f(sp.start)+"~"+f(sp.end);}
  if(!sp)return name.replace(rangeRe,"").replace(/\s+/g," ").trim();
  return name;}
+function slopeSeqLabel(d){const sp=slopeOf(d);return sp?"邊坡序"+sp.seq:"邊坡序";}
 function slopeLines(d){return `<b>邊坡分級</b> ${esc(slopeGradeText(d))}<br><b>邊坡型態</b> ${esc(slopeTypeText(d))}<br>`;}
 // ---- maps: lazy-init only when shown (overview / detail), never on load ----
 // 底圖定義與 GPS 圖台桌機 v85 baseMapDefs 相同（URL/options 照抄）；OSM 沿用試用版原有定義
@@ -556,7 +557,7 @@ function switchBasemap(key){
 function thumbFallback(img,id){img.onerror=null;const d=SEED.find(x=>x.id===id);if(d&&img.src!==d.photo)img.src=d.photo;}
 function detailFallback(img,id){img.onerror=null;const d=SEED.find(x=>x.id===id);if(d&&d.thumb)img.src=d.thumb;}
 function popupHTML(d){const s=state[d.id];
- return `<div class="pop"><img src="${d.thumb||d.photo}" alt="" decoding="async" onerror="thumbFallback(this,${d.id})"><b>序${esc(d.seq)}｜${esc(d.remark)}</b><br>${esc(displaySlope(d))}<br>狀態：${esc(s.status)}${s.vendor?"｜指派 "+s.vendor:""}<br><a href="#" onclick="openDetail(${d.id});return false;">查看詳情／辦理</a>　<a class="nav" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}">🧭導航</a></div>`;}
+ return `<div class="pop"><img src="${d.thumb||d.photo}" alt="" decoding="async" onerror="thumbFallback(this,${d.id})"><b>${esc(slopeSeqLabel(d))}｜${esc(d.remark)}</b><br>${esc(displaySlope(d))}<br>狀態：${esc(s.status)}${s.vendor?"｜指派 "+s.vendor:""}<br><a href="#" onclick="openDetail(${d.id});return false;">查看詳情／辦理</a>　<a class="nav" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}">🧭導航</a></div>`;}
 // ===== 圖台畫面（獨立全螢幕，之後圖層功能在這裡延伸）=====
 let msMap=null,msMarkers=[],msList=[],msIdx=-1,msCat="",msMode="overview";
 function openMapScreen(mode,startId){
@@ -711,7 +712,7 @@ function renderMsCard(){
  if(msIdx<0||!msList.length){el.innerHTML=`<div id="msCardInfo">目前篩選下沒有缺失點位。</div>`;return;}
  const d=msList[msIdx],s=state[d.id],m=s.meeting||{};
  el.innerHTML=`<img src="${d.thumb||d.photo}" alt="缺失照片" decoding="async" onerror="thumbFallback(this,${d.id})">
- <div id="msCardInfo"><div class="t">序${esc(d.seq)}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
+ <div id="msCardInfo"><div class="t">${esc(slopeSeqLabel(d))}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
  <div class="m">${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br>${esc(displaySlope(d))}<br>${slopeLines(d)}<b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}
  ${s.vendor?`<br>指派 ${esc(s.vendor)}`:""}${s.deadline?`｜期限 ${esc(fmtGreg(s.deadline))}`:""}
  ${m.method?`<br><b>建議改善方式</b> ${esc(m.method)}`:""}
@@ -774,7 +775,7 @@ function renderList(){
   const od=s.deadline&&s.deadline<todayStr()&&s.status!=="已完成";
   return `<div class="item${d.id===selectedId?" sel":""}" onclick="pick(${d.id})">
    <span class="thumbwrap" title="點照片看圖台" onclick="event.stopPropagation();openMapFromPhoto(${d.id})"><img class="thumb" src="${d.thumb||d.photo}" alt="缺失照片" loading="lazy" decoding="async" onerror="thumbFallback(this,${d.id})"><span class="hint">🗺 圖台</span></span>
-   <div><div class="t">序${esc(d.seq)}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
+   <div><div class="t">${esc(slopeSeqLabel(d))}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
    <div class="m">${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br>${esc(displaySlope(d))}<br>${slopeLines(d)}<b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}${s.vendor?`<br>指派 ${esc(s.vendor)}`:""}${s.deadline?`｜期限 ${esc(fmtGreg(s.deadline))}${od?"（已逾期）":""}`:""}</div></div></div>`;}).join("")
   :`<div class="item">目前身分看不到符合條件的缺失。${VENDORS.includes(role)?"（"+role+"只看得到機關指派給自己的，尚未指派時清單是空的）":""}</div>`;
 }
@@ -838,7 +839,7 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
   <label>改善說明（可不填）</label><textarea id="uNote" placeholder="實際改善內容（可不填）"></textarea>
   <div class="kv">建議改善方式：<b>${esc(m.method||"（未填）")}</b></div></form>`:"";
  let h=`<button class="close" onclick="closeDetail()">✕</button>
- <h2>序${esc(d.seq)}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></h2>
+ <h2>${esc(slopeSeqLabel(d))}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></h2>
  ${canDispatch?`<div class="dispatch" id="dispatchBar"><div class="drow">
   <label for="mVendor">指派改善廠商</label>
   <select id="mVendor">
@@ -1124,62 +1125,115 @@ async function submitNewDefect(e){
  }catch(err){fail("建立失敗："+err.message);}
 }
 
-// ---- 格式化報表（給長官看）：SpreadsheetML 2003 .xls，含標題/統計/樣式/列印設定 ----
-function buildReportXls(){
+// ---- 格式化報表（給長官看）：真 .xlsx（ZIP stored + inlineStr，無外部函式庫） ----
+// 舊 SpreadsheetML .xls 在手機/Google 預覽顯示格式未知，改產生標準 Office Open XML。
+function xlsxCrc32(bytes){
+ let table=xlsxCrc32.t;
+ if(!table){table=xlsxCrc32.t=[];for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;table[n]=c>>>0;}}
+ let crc=0xFFFFFFFF;
+ for(let i=0;i<bytes.length;i++)crc=table[(crc^bytes[i])&0xFF]^(crc>>>8);
+ return (crc^0xFFFFFFFF)>>>0;
+}
+function xlsxZip(files){ // files: [{name, text}] stored（不壓縮）
+ const enc=new TextEncoder(),chunks=[],central=[];let offset=0;
+ const u16=v=>[v&255,(v>>>8)&255],u32=v=>[v&255,(v>>>8)&255,(v>>>16)&255,(v>>>24)&255];
+ for(const f of files){
+  const name=enc.encode(f.name),data=enc.encode(f.text),crc=xlsxCrc32(data);
+  const local=new Uint8Array([].concat(u32(0x04034b50),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),
+   u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0)));
+  chunks.push(local,name,data);
+  central.push(new Uint8Array([].concat(u32(0x02014b50),u16(20),u16(20),u16(0x0800),u16(0),u16(0),u16(0x21),
+   u32(crc),u32(data.length),u32(data.length),u16(name.length),u16(0),u16(0),u16(0),u16(0),u32(0),u32(offset))),name);
+  offset+=local.length+name.length+data.length;
+ }
+ const cdSize=central.reduce((a,c)=>a+c.length,0);
+ const end=new Uint8Array([].concat(u32(0x06054b50),u16(0),u16(0),u16(files.length),u16(files.length),u32(cdSize),u32(offset),u16(0)));
+ const out=new Uint8Array(offset+cdSize+end.length);let p=0;
+ for(const c of chunks.concat(central,[end])){out.set(c,p);p+=c.length;}
+ return out;
+}
+function buildReportXlsx(){
  const rows=filtered();
- const escX=v=>esc(v==null?"":v);
- const cell=(v,style,type)=>`<Cell${style?` ss:StyleID="${style}"`:""}><Data ss:Type="${type||"String"}">${escX(v)}</Data></Cell>`;
- const merged=(v,style)=>`<Cell ss:MergeAcross="13" ss:StyleID="${style}"><Data ss:Type="String">${escX(v)}</Data></Cell>`;
+ const escX=v=>String(v==null?"":v).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"")
+  .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+ const colName=i=>{let s="";i++;while(i>0){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26;}return s;};
+ // 樣式索引（見下方 styles.xml）：0預設 1標題 2meta 3統計 4表頭 5左 6左Alt 7中 8中Alt 9-13狀態
+ const ST={title:1,meta:2,summary:3,head:4,l:5,lAlt:6,c:7,cAlt:8,
+  stWait:9,stAssigned:10,stReview:11,stDone:12,stReturn:13};
+ const cell=(r,c,v,style)=>{
+  const ref=colName(c)+r,s=style?` s="${style}"`:"";
+  if(v==null||v==="")return `<c r="${ref}"${s}/>`;
+  if(typeof v==="number")return `<c r="${ref}"${s}><v>${v}</v></c>`;
+  return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${escX(v)}</t></is></c>`;};
  const stCount=st=>rows.filter(d=>state[d.id].status===st).length;
  const vdCount=v=>rows.filter(d=>(state[d.id].vendor||"未指派")===v).length;
  const summary1="狀態統計："+["已指派未改善","待確認","已完成","退回重改","待會勘"].map(st=>`${st} ${stCount(st)} 處`).join("　｜　");
  const summary2="指派統計："+VENDORS.concat(["未指派"]).map(v=>`${v} ${vdCount(v)} 處`).join("　｜　");
- const head=["項次","序","邊坡名稱","座標精確里程","邊坡分級／型態","缺失說明（照片備註）","巡查日期","會勘日期","建議改善方式","指派改善","改善期限","狀態","改善日期","照片驗證"];
+ const head=["項次","邊坡序","邊坡名稱","座標精確里程","邊坡分級／型態","缺失說明（照片備註）","巡查日期","會勘日期","建議改善方式","指派改善","改善期限","狀態","改善日期","照片驗證"];
  const widths=[6,8,34,22,22,30,11,11,30,11,11,14,11,24];
- const statusStyle={"待會勘":"stWait","已指派未改善":"stAssigned","待確認":"stReview","已完成":"stDone","退回重改":"stReturn"};
- const border=`<Borders>${["Left","Top","Right","Bottom"].map(p=>`<Border ss:Position="${p}" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#B4C2CF"/>`).join("")}</Borders>`;
+ const NC=head.length,lastCol=colName(NC-1),lastRow=5+rows.length;
+ const statusStyle={"待會勘":ST.stWait,"已指派未改善":ST.stAssigned,"待確認":ST.stReview,"已完成":ST.stDone,"退回重改":ST.stReturn};
  const body=rows.map((d,i)=>{const s=state[d.id],m=s.meeting||{},sub=s.submission||{};
-  const cl=centrelineOf(d),sp=slopeOf(d);
+  const cl=centrelineOf(d),sp=slopeOf(d),r=6+i,alt=i%2;
   const grade=sp?`${sp.grade}級${sp.priority?"・優先關注":""}・${sp.type}（邊坡序${sp.seq}）`:"";
-  const alt=i%2?"Alt":"";
-  return `<Row ss:AutoFitHeight="1">`+
-   cell(i+1,"c"+alt,"Number")+cell(d.seq,"c"+alt)+cell(displaySlope(d),"l"+alt)+
-   cell(cl?`${cl.route} ${cl.dirText} ${cl.mileageStr}`:"","c"+alt)+cell(grade,"c"+alt)+
-   cell(d.remark||"","l"+alt)+cell(fmtGreg(d.patrol_date),"c"+alt)+cell(fmtGreg(m.date),"c"+alt)+
-   cell(m.method||"","l"+alt)+cell(s.vendor||"未指派","c"+alt)+cell(fmtGreg(s.deadline),"c"+alt)+
-   cell(s.status,statusStyle[s.status]||"c"+alt)+cell(fmtGreg(sub.improveDate),"c"+alt)+cell(subVerifyText(sub),"c"+alt)+`</Row>`;}).join("\n");
- return `<?xml version="1.0" encoding="UTF-8"?>
-<?mso-application progid="Excel.Sheet"?>
-<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
-<Styles>
-<Style ss:ID="title"><Font ss:FontName="微軟正黑體" ss:Size="16" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#1F4E79" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center"/></Style>
-<Style ss:ID="meta"><Font ss:FontName="微軟正黑體" ss:Size="11" ss:Color="#404040"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/></Style>
-<Style ss:ID="summary"><Font ss:FontName="微軟正黑體" ss:Size="11" ss:Bold="1" ss:Color="#1F4E79"/><Interior ss:Color="#DDEBF7" ss:Pattern="Solid"/><Alignment ss:Horizontal="Left" ss:Vertical="Center" ss:WrapText="1"/></Style>
-<Style ss:ID="head"><Font ss:FontName="微軟正黑體" ss:Size="11" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#2E75B6" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>${border}</Style>
-${["","Alt"].map(a=>`<Style ss:ID="l${a}"><Font ss:FontName="微軟正黑體" ss:Size="11"/>${a?`<Interior ss:Color="#F2F7FB" ss:Pattern="Solid"/>`:""}<Alignment ss:Vertical="Center" ss:WrapText="1"/>${border}</Style>
-<Style ss:ID="c${a}"><Font ss:FontName="微軟正黑體" ss:Size="11"/>${a?`<Interior ss:Color="#F2F7FB" ss:Pattern="Solid"/>`:""}<Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>${border}</Style>`).join("\n")}
-${[["stWait","#E7E6E6","#595959"],["stAssigned","#DDEBF7","#1F4E79"],["stReview","#FFF2CC","#7F6000"],["stDone","#E2EFDA","#375623"],["stReturn","#FCE4D6","#833C00"]].map(([id,bg,fg])=>`<Style ss:ID="${id}"><Font ss:FontName="微軟正黑體" ss:Size="11" ss:Bold="1" ss:Color="${fg}"/><Interior ss:Color="${bg}" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/>${border}</Style>`).join("\n")}
-</Styles>
-<Worksheet ss:Name="缺失改善情形">
-<Names><NamedRange ss:Name="Print_Titles" ss:RefersTo="='缺失改善情形'!$1:$5"/></Names>
-<Table ss:ExpandedColumnCount="13" ss:ExpandedRowCount="${5+rows.length}">
-${widths.map(w=>`<Column ss:AutoFitWidth="0" ss:Width="${w*7}"/>`).join("\n")}
-<Row ss:Height="30">${merged("邊坡巡查缺失改善情形表","title")}</Row>
-<Row ss:Height="18">${merged(`製表日期：${todayGreg()}　　共 ${rows.length} 處（依目前篩選條件）`,"meta")}</Row>
-<Row ss:Height="20">${merged(summary1,"summary")}</Row>
-<Row ss:Height="20">${merged(summary2,"summary")}</Row>
-<Row ss:Height="32">${head.map(h=>cell(h,"head")).join("")}</Row>
+  const vals=[i+1,sp?sp.seq:"",displaySlope(d),cl?`${cl.route} ${cl.dirText} ${cl.mileageStr}`:"",grade,
+   d.remark||"",fmtGreg(d.patrol_date),fmtGreg(m.date),m.method||"",s.vendor||"未指派",
+   fmtGreg(s.deadline),s.status,fmtGreg(sub.improveDate),subVerifyText(sub)];
+  const styles=[alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,
+   alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,
+   alt?ST.cAlt:ST.c,statusStyle[s.status]||(alt?ST.cAlt:ST.c),alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c];
+  return `<row r="${r}">`+vals.map((v,c)=>cell(r,c,v,styles[c])).join("")+`</row>`;}).join("\n");
+ const mergedRow=(r,h,v,style)=>`<row r="${r}" ht="${h}" customHeight="1">${cell(r,0,v,style)}`+
+  Array.from({length:NC-1},(_,c)=>cell(r,c+1,"",style)).join("")+`</row>`;
+ const sheet=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>
+<dimension ref="A1:${lastCol}${lastRow}"/>
+<sheetViews><sheetView workbookViewId="0"><pane ySplit="5" topLeftCell="A6" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A6" sqref="A6"/></sheetView></sheetViews>
+<sheetFormatPr defaultRowHeight="15"/>
+<cols>${widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols>
+<sheetData>
+${mergedRow(1,30,"邊坡巡查缺失改善情形表",ST.title)}
+${mergedRow(2,18,`製表日期：${todayGreg()}　　共 ${rows.length} 處（依目前篩選條件）`,ST.meta)}
+${mergedRow(3,20,summary1,ST.summary)}
+${mergedRow(4,20,summary2,ST.summary)}
+<row r="5" ht="32" customHeight="1">${head.map((h,c)=>cell(5,c,h,ST.head)).join("")}</row>
 ${body}
-</Table>
-<WorksheetOptions xmlns="urn:schemas-microsoft-com:office:excel">
-<PageSetup><Layout x:Orientation="Landscape" x:FitToPage="1"/><PageMargins x:Left="0.3" x:Right="0.3" x:Top="0.4" x:Bottom="0.4" x:Header="0.2" x:Footer="0.2"/></PageSetup>
-<FitToPage/><Print><FitWidth>1</FitWidth><FitHeight>0</FitHeight><ValidPrinterInfo/></Print>
-<FreezePanes/><FrozenNoSplit/><SplitHorizontal>5</SplitHorizontal><TopRowBottomPane>5</TopRowBottomPane><ActivePane>2</ActivePane>
-<Panes><Pane><Number>3</Number></Pane><Pane><Number>2</Number><ActiveRow>5</ActiveRow></Pane></Panes>
-</WorksheetOptions>
-<AutoFilter x:Range="R5C1:R${5+rows.length}C13" xmlns="urn:schemas-microsoft-com:office:excel"/>
-</Worksheet>
-</Workbook>`;
+</sheetData>
+<autoFilter ref="A5:${lastCol}${lastRow}"/>
+<mergeCells count="4"><mergeCell ref="A1:${lastCol}1"/><mergeCell ref="A2:${lastCol}2"/><mergeCell ref="A3:${lastCol}3"/><mergeCell ref="A4:${lastCol}4"/></mergeCells>
+<pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/>
+<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>
+</worksheet>`;
+ const font=(sz,bold,color)=>`<font>${bold?"<b/>":""}<sz val="${sz}"/><color rgb="FF${color}"/><name val="微軟正黑體"/></font>`;
+ const fill=c=>`<fill><patternFill patternType="solid"><fgColor rgb="FF${c}"/><bgColor rgb="FF${c}"/></patternFill></fill>`;
+ const thin=`<border>${["left","right","top","bottom"].map(p=>`<${p} style="thin"><color rgb="FFB4C2CF"/></${p}>`).join("")}<diagonal/></border>`;
+ const xf=(f,fl,b,al)=>`<xf numFmtId="0" fontId="${f}" fillId="${fl}" borderId="${b}" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment ${al}/></xf>`;
+ const ctr=`horizontal="center" vertical="center" wrapText="1"`,lft=`vertical="center" wrapText="1"`;
+ const styles=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="10">${font(11,0,"000000")}${font(16,1,"FFFFFF")}${font(11,0,"404040")}${font(11,1,"1F4E79")}${font(11,1,"FFFFFF")}${font(11,1,"595959")}${font(11,1,"1F4E79")}${font(11,1,"7F6000")}${font(11,1,"375623")}${font(11,1,"833C00")}</fonts>
+<fills count="11"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>${fill("1F4E79")}${fill("DDEBF7")}${fill("2E75B6")}${fill("F2F7FB")}${fill("E7E6E6")}${fill("DDEBF7")}${fill("FFF2CC")}${fill("E2EFDA")}${fill("FCE4D6")}</fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${thin}</borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="14"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(1,2,0,ctr)}${xf(2,0,0,`horizontal="right" vertical="center"`)}${xf(3,3,0,lft)}${xf(4,4,1,ctr)}${xf(0,0,1,lft)}${xf(0,5,1,lft)}${xf(0,0,1,ctr)}${xf(0,5,1,ctr)}${xf(5,6,1,ctr)}${xf(6,7,1,ctr)}${xf(7,8,1,ctr)}${xf(8,9,1,ctr)}${xf(9,10,1,ctr)}</cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+</styleSheet>`;
+ const workbook=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+<sheets><sheet name="缺失改善情形" sheetId="1" r:id="rId1"/></sheets>
+<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'缺失改善情形'!$1:$5</definedName></definedNames>
+</workbook>`;
+ return xlsxZip([
+  {name:"[Content_Types].xml",text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`},
+  {name:"_rels/.rels",text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+  {name:"xl/workbook.xml",text:workbook},
+  {name:"xl/_rels/workbook.xml.rels",text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`},
+  {name:"xl/worksheets/sheet1.xml",text:sheet},
+  {name:"xl/styles.xml",text:styles}]);
 }
 // ---- 照片比對報表（給長官看）：全螢幕列印版面，改善前／後照片並排 ----
 // 依目前篩選條件與身分（廠商只看自己被指派的）；未上傳改善後照片顯示灰色佔位框。
@@ -1195,7 +1249,7 @@ function buildPhotoReport(){
    ?`<figure><img src="${sub.photo}" alt="改善後照片"><figcaption>改善後照片｜改善日期 ${esc(fmtGreg(sub.improveDate)||"（未填）")}｜${subVerifyHtml(sub)}</figcaption></figure>`
    :`<figure><div class="rplaceholder">尚未上傳改善後照片</div><figcaption>改善後照片｜（尚未上傳）</figcaption></figure>`;
   return `<section class="rblock">
-  <div class="rhead">項次 ${i+1}　序${esc(d.seq)}｜${esc(d.remark||"")}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
+  <div class="rhead">項次 ${i+1}　${esc(slopeSeqLabel(d))}｜${esc(d.remark||"")}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
   <div class="rkv">
   ${kv("邊坡名稱",displaySlope(d))}
   ${kv("座標精確里程",centrelineText(d))}
@@ -1245,9 +1299,9 @@ function initFilters(){
   if(vendorToken){location.href=location.pathname;return;}
   await sb.auth.signOut();location.reload();});
  document.getElementById("reportBtn").addEventListener("click",()=>{
-  const blob=new Blob(["\ufeff"+buildReportXls()],{type:"application/vnd.ms-excel;charset=utf-8"});
+  const blob=new Blob([buildReportXlsx()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
-  a.download="邊坡巡查缺失改善情形表_"+todayStr().replace(/-/g,"")+".xls";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);});
+  a.download="邊坡巡查缺失改善情形表_"+todayStr().replace(/-/g,"")+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);});
  document.getElementById("exportBtn").addEventListener("click",()=>{
   const head=["編號","序","類別","邊坡名稱","巡查日期","備註","緯度","經度","座標精確里程路線","座標精確里程","距中心線公尺","邊坡序號","邊坡分級","優先關注","邊坡型態","狀態","指派改善","改善期限","會勘日期","建議改善方式","改善日期","照片距缺失點(公尺)","照片驗證","退回原因"];
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
