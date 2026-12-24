@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/24 22:18）</title>
+<title>缺失改善管理（線上版 2026/12/24 22:25）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -153,6 +153,20 @@ a.nav{color:#0b5cad;font-weight:700}
  .msnav button{min-width:92px;padding:12px 10px}
 }
 
+.card.wide{max-width:1120px}
+.impprog{height:10px;background:#e2e8ee;border-radius:6px;margin-top:10px;overflow:hidden}
+#impProgBar{height:100%;width:0;background:#1e7d46;transition:width .2s}
+.impCatRow{display:flex;gap:8px;flex-wrap:wrap}.impCatRow select{flex:0 0 150px}.impCatRow input{flex:1 1 220px}
+.impTableWrap{overflow-x:auto;margin-top:12px;border:1px solid #d5dee7;border-radius:8px}
+.impTable{border-collapse:collapse;width:100%;font-size:13px;min-width:860px}
+.impTable th{background:#14406b;color:#fff;padding:7px 6px;text-align:left;white-space:nowrap}
+.impTable td{border-top:1px solid #e2e8ee;padding:6px;vertical-align:top}
+.impTable tr.impOff{opacity:.45}
+.impThumb{width:84px;height:63px;object-fit:cover;border-radius:5px;border:1px solid #ccd6df}
+.impCell{color:#52626f;font-size:12px}.impSlope{min-width:180px}
+.impCoord{width:118px;padding:5px;font-size:13px;border:1px solid #b9c6d2;border-radius:5px;margin-bottom:4px;display:block}
+.impFlags{color:#b3261e;font-weight:700;min-width:130px}
+.impTable input[type=checkbox]{width:20px;height:20px}
 /* ===== 線上版登入 ===== */
 #loginScreen{position:fixed;inset:0;background:#14406b;z-index:3000;display:flex;align-items:center;justify-content:center;padding:16px}
 #loginScreen.hidden{display:none}
@@ -167,7 +181,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/24 22:18）</h1>
+<h1>缺失改善管理（線上版 2026/12/24 22:25）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -175,11 +189,11 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/24 22:18）</h1>
+<h1>缺失改善管理（線上版 2026/12/24 22:25）</h1>
 <div class="sub">線上版：資料存在雲端（Supabase），手機與桌機即時同步；機關／巡查登入使用，廠商用專屬連結免登入、只看得到指派給自己類別的缺失。</div>
 <div class="bar">
 <span id="userLabel"></span>
-<button id="newDefectBtn" type="button" style="display:none">＋ 新增缺失</button>
+<button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
 <button id="vendorLinksBtn" type="button" style="display:none">🔗 廠商連結</button>
 <button id="logoutBtn" type="button">登出</button>
 <button id="photoReportBtn" type="button">報表（照片比對）</button>
@@ -800,7 +814,7 @@ async function closeDetail(skipAutoSave){
  if(!skipAutoSave&&modal.classList.contains("open")&&selectedId!=null&&document.getElementById("meetForm")){
   if(!(await saveMeeting(selectedId,{reopen:false})))return false;
  }
- modal.classList.remove("open");
+ modal.classList.remove("open");document.getElementById("card").classList.remove("wide");
  return true;
 }
 document.getElementById("modal").addEventListener("click",e=>{if(e.target.id==="modal")closeDetail();});
@@ -1080,50 +1094,392 @@ async function review(id,ok){const s=state[id],msg=document.getElementById("revM
  renderAll();openDetail(id);
 }
 
-// ---- 新增缺失（巡查廠商／機關）----
-function openNewDefect(){
- const h=`<button class="close" onclick="closeDetail(true)">✕</button>
- <h2>新增缺失</h2>
- <form id="newForm">
- <label>序</label><input type="text" id="nSeq" required placeholder="例：115">
- <label>類別</label><select class="inp" id="nCat">${CATS.map(c=>`<option>${c}</option>`).join("")}</select>
- <label>邊坡名稱</label><input type="text" id="nSlope" required placeholder="例：國道１號北向121k638m~121k704m">
- <label>巡查日期（民國年月日，例：115.12.15）</label><input type="text" id="nDate" inputmode="numeric" onblur="normalizeDateField(this)" required>
- <label>缺失說明（照片備註）</label><input type="text" id="nRemark" required>
- <label>緯度</label><input type="text" id="nLat" inputmode="decimal" required placeholder="24.6124121">
- <label>經度</label><input type="text" id="nLng" inputmode="decimal" required placeholder="120.864556">
- <label class="uplabel">巡查照片（改善前照片）</label><input type="file" id="nPhoto" accept="image/*" required>
- <div class="msg" id="newMsg"></div>
- <button class="btn green" type="submit">建立缺失</button></form>`;
- document.getElementById("card").innerHTML=h;
- document.getElementById("modal").classList.add("open");
- document.getElementById("newForm").addEventListener("submit",submitNewDefect);
+// ---- 匯入巡查 Excel（機關）：照片紅字座標為主，格子座標對照 ----
+// xlsx 自行解壓解析（無函式庫）；OCR 用 Tesseract.js，匯入時才載入。
+function impXmlDecode(s){return String(s||"")
+ .replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"')
+ .replace(/&apos;/g,"'").replace(/&#(\d+);/g,(m,n)=>String.fromCodePoint(+n))
+ .replace(/&#x([0-9a-fA-F]+);/g,(m,n)=>String.fromCodePoint(parseInt(n,16)))
+ .replace(/&amp;/g,"&");}
+async function impUnzip(buf){
+ const u8=new Uint8Array(buf),dv=new DataView(buf);
+ let eocd=-1;
+ for(let i=u8.length-22;i>=Math.max(0,u8.length-66000);i--){
+  if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}}
+ if(eocd<0)throw new Error("不是有效的 .xlsx 檔（找不到 ZIP 目錄）");
+ const count=dv.getUint16(eocd+10,true);let off=dv.getUint32(eocd+16,true);
+ const dec=new TextDecoder(),files={};
+ for(let n=0;n<count;n++){
+  if(dv.getUint32(off,true)!==0x02014b50)break;
+  const method=dv.getUint16(off+10,true),csize=dv.getUint32(off+20,true);
+  const nlen=dv.getUint16(off+28,true),elen=dv.getUint16(off+30,true),clen=dv.getUint16(off+32,true);
+  const lho=dv.getUint32(off+42,true);
+  const name=dec.decode(u8.subarray(off+46,off+46+nlen));
+  const lnlen=dv.getUint16(lho+26,true),lelen=dv.getUint16(lho+28,true);
+  const start=lho+30+lnlen+lelen,comp=u8.subarray(start,start+csize);
+  if(method===0)files[name]=comp.slice();
+  else if(method===8){
+   const stream=new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+   files[name]=new Uint8Array(await new Response(stream).arrayBuffer());
+  }else throw new Error("xlsx 內含不支援的壓縮方式（"+method+"）");
+  off+=46+nlen+elen+clen;
+ }
+ return files;
 }
-async function submitNewDefect(e){
- e.preventDefault();
- const msg=document.getElementById("newMsg");
- const fail=t=>{msg.className="msg err";msg.textContent=t;};
- const pd=parseDateInput(document.getElementById("nDate").value);
- if(pd.error||!pd.iso)return fail("巡查日期："+(pd.error||"請填日期"));
- const lat=parseFloat(document.getElementById("nLat").value),
-       lng=parseFloat(document.getElementById("nLng").value);
- if(!(lat>20&&lat<27&&lng>118&&lng<123))return fail("座標不正確，請檢查緯度／經度（台灣範圍）。");
- const file=document.getElementById("nPhoto").files[0];
- if(!file)return fail("請選擇巡查照片。");
- const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"")||"jpg";
- const path="before/new-"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
+function impText(files,name){const b=files[name];return b?new TextDecoder().decode(b):"";}
+function impResolve(base,target){
+ if(!target)return"";
+ if(target.startsWith("/"))return target.slice(1);
+ const parts=base.split("/").slice(0,-1);
+ for(const p of target.split("/")){
+  if(p===".." )parts.pop();else if(p&&p!==".")parts.push(p);}
+ return parts.join("/");
+}
+function impRels(files,path){
+ const map={},xml=impText(files,path);
+ for(const m of xml.matchAll(/<Relationship\b[^>]*>/g)){
+  const id=(m[0].match(/\bId="([^"]+)"/)||[])[1];
+  const tg=(m[0].match(/\bTarget="([^"]+)"/)||[])[1];
+  if(id&&tg)map[id]=impXmlDecode(tg);
+ }
+ return map;
+}
+function impColRow(ref){const m=/^([A-Z]+)(\d+)$/.exec(ref);if(!m)return null;
+ let col=0;for(const ch of m[1])col=col*26+(ch.charCodeAt(0)-64);
+ return {col:col-1,row:+m[2]-1};}
+function impCellRef(col,row){let s="",c=col+1;
+ while(c>0){const r=(c-1)%26;s=String.fromCharCode(65+r)+s;c=Math.floor((c-1)/26);}
+ return s+(row+1);}
+function impDateISO(v){
+ if(v==null||v==="")return"";
+ const s=String(v).trim();
+ let m=/(\d{4})[/\-.](\d{1,2})[/\-.](\d{1,2})/.exec(s);
+ if(m)return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
+ m=/^(\d{2,3})[/\-.](\d{1,2})[/\-.](\d{1,2})$/.exec(s); // 民國
+ if(m)return (+m[1]+1911)+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
+ const num=parseFloat(s);
+ if(num>20000&&num<80000){ // Excel serial
+  const d=new Date(Date.UTC(1899,11,30)+Math.floor(num)*86400000);
+  return d.toISOString().slice(0,10);}
+ return"";
+}
+async function impParseXlsx(buf){
+ const files=await impUnzip(buf);
+ const wb=impText(files,"xl/workbook.xml");
+ if(!wb)throw new Error("xlsx 內找不到 workbook.xml");
+ const wbRels=impRels(files,"xl/_rels/workbook.xml.rels");
+ const sheets=[];
+ for(const m of wb.matchAll(/<sheet\b[^>]*>/g)){
+  const name=impXmlDecode((m[0].match(/\bname="([^"]*)"/)||[])[1]||"");
+  const rid=(m[0].match(/\br:id="([^"]+)"/)||[])[1];
+  if(rid&&wbRels[rid])sheets.push({name,path:impResolve("xl/workbook.xml",wbRels[rid])});
+ }
+ if(!sheets.length)throw new Error("xlsx 內找不到工作表");
+ const sheet=sheets.find(s=>s.name==="巡查缺失清單")||sheets[0];
+ // sharedStrings
+ const shared=[];
+ const ssXml=impText(files,"xl/sharedStrings.xml");
+ for(const m of ssXml.matchAll(/<si>([\s\S]*?)<\/si>/g)){
+  let t="";for(const tm of m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g))t+=impXmlDecode(tm[1]);
+  shared.push(t);
+ }
+ // cells
+ const cells={};
+ const sheetXml=impText(files,sheet.path);
+ for(const m of sheetXml.matchAll(/<c\s+r="([A-Z]+\d+)"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)){
+  const ref=m[1],attrs=m[2]||"",inner=m[3]||"";
+  let val="";
+  const vm=/<v>([\s\S]*?)<\/v>/.exec(inner);
+  if(/\bt="s"/.test(attrs)&&vm)val=shared[+vm[1]]||"";
+  else if(/\bt="inlineStr"/.test(attrs)){
+   for(const tm of inner.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g))val+=impXmlDecode(tm[1]);
+  }else if(vm)val=impXmlDecode(vm[1]);
+  if(val!=="")cells[ref]=val;
+ }
+ const cellAt=(col,row)=>cells[impCellRef(col,row)]||"";
+ // drawing + photos
+ const sheetDir=sheet.path.split("/").slice(0,-1).join("/");
+ const sheetRels=impRels(files,sheetDir+"/_rels/"+sheet.path.split("/").pop()+".rels");
+ let drawingPath="";
+ const dm=/<drawing\b[^>]*\br:id="([^"]+)"/.exec(sheetXml);
+ if(dm&&sheetRels[dm[1]])drawingPath=impResolve(sheet.path,sheetRels[dm[1]]);
+ if(!drawingPath)throw new Error("工作表「"+sheet.name+"」裡沒有照片（drawing）");
+ const drawXml=impText(files,drawingPath);
+ const drawDir=drawingPath.split("/").slice(0,-1).join("/");
+ const drawRels=impRels(files,drawDir+"/_rels/"+drawingPath.split("/").pop()+".rels");
+ const anchors=[];
+ for(const m of drawXml.matchAll(/<xdr:(?:twoCellAnchor|oneCellAnchor)\b[\s\S]*?<\/xdr:(?:twoCellAnchor|oneCellAnchor)>/g)){
+  const seg=m[0];
+  const from=/<xdr:from>[\s\S]*?<xdr:col>(\d+)<\/xdr:col>[\s\S]*?<xdr:row>(\d+)<\/xdr:row>/.exec(seg);
+  const embed=/\br:embed="([^"]+)"/.exec(seg);
+  if(!from||!embed)continue;
+  const media=impResolve(drawingPath,drawRels[embed[1]]||"");
+  if(!files[media])continue;
+  anchors.push({col:+from[1],row:+from[2],media,bytes:files[media]});
+ }
+ if(!anchors.length)throw new Error("工作表「"+sheet.name+"」裡判讀不到照片");
+ // 同一格多張：最後一張是看得到的，前面是被覆蓋
+ const byCell={};
+ anchors.forEach(a=>{const k=a.col+","+a.row;(byCell[k]=byCell[k]||[]).push(a);});
+ Object.values(byCell).forEach(list=>list.forEach((a,i)=>{a.covered=i<list.length-1;}));
+ anchors.sort((a,b)=>a.row-b.row||a.col-b.col);
+ // A序 B邊坡 C日期 向下繼承
+ const rows=[];
+ for(const a of anchors){
+  let seq="",slope="",dateRaw="";
+  for(let r=a.row;r>=0&&(!seq||!slope||!dateRaw);r--){
+   if(!seq)seq=cellAt(0,r).trim();
+   if(!slope)slope=cellAt(1,r).trim();
+   if(!dateRaw)dateRaw=cellAt(2,r).trim();
+  }
+  const x=parseFloat(cellAt(a.col+1,a.row)),y=parseFloat(cellAt(a.col+2,a.row));
+  let cellLat=null,cellLng=null;
+  if(isFinite(x)&&isFinite(y)){
+   if(x>118&&x<123&&y>20&&y<27){cellLng=x;cellLat=y;}
+   else if(y>118&&y<123&&x>20&&x<27){cellLng=y;cellLat=x;}
+  }
+  const ext=(a.media.split(".").pop()||"jpg").toLowerCase();
+  rows.push({seq,slope,patrol_date:impDateISO(dateRaw),
+   remark:cellAt(a.col+3,a.row).trim(),
+   excel_cell:impCellRef(a.col,a.row),covered:!!a.covered,
+   cellLat,cellLng,bytes:a.bytes,ext:ext==="jpeg"?"jpg":ext,
+   ocrLat:null,ocrLng:null,ocrText:"",lat:null,lng:null,flags:[],include:true});
+ }
+ return {sheetName:sheet.name,rows};
+}
+function impParseStampText(text){
+ const s=String(text||"").replace(/[０-９．]/g,c=>c==="．"?".":String.fromCharCode(c.charCodeAt(0)-0xFEE0))
+  .replace(/,/g," ");
+ // 紅字小數點常被 OCR 吃掉或兩座標黏在一起，逐型態找
+ let m=/(2[1-6])\s*\.\s*(\d{6,8})/.exec(s);
+ const lat=m?parseFloat(m[1]+"."+m[2].slice(0,7))
+  :((m=/(2[1-6])(\d{7})(?!\d)/.exec(s))?parseFloat(m[1]+"."+m[2]):null);
+ m=/(12[0-2])\s*\.\s*(\d{6,7})/.exec(s);
+ const lng=m?parseFloat(m[1]+"."+m[2].slice(0,7))
+  :((m=/(12[0-2])(\d{6,7})(?!\d)/.exec(s))?parseFloat(m[1]+"."+m[2]):null);
+ return (lat!=null&&lng!=null&&lat>=21&&lat<=26&&lng>=119&&lng<=122)?{lat,lng}:null;
+}
+let impTesseractPromise=null;
+function impLoadTesseract(){
+ if(window.Tesseract)return Promise.resolve(window.Tesseract);
+ if(!impTesseractPromise)impTesseractPromise=new Promise((res,rej)=>{
+  const sc=document.createElement("script");
+  sc.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+  sc.onload=()=>window.Tesseract?res(window.Tesseract):rej(new Error("OCR 程式載入失敗"));
+  sc.onerror=()=>rej(new Error("OCR 程式下載失敗，請檢查網路"));
+  document.head.appendChild(sc);});
+ return impTesseractPromise;
+}
+async function impStampCanvas(bytes,ext,stripRatio){
+ const blob=new Blob([bytes],{type:ext==="png"?"image/png":"image/jpeg"});
+ const bmp=await createImageBitmap(blob);
+ const stripH=Math.max(8,Math.round(bmp.height*stripRatio));
+ const scale=Math.max(4,Math.ceil(1200/bmp.width));
+ const c=document.createElement("canvas");
+ c.width=bmp.width*scale+80;c.height=stripH*scale+80;
+ const ctx=c.getContext("2d");
+ ctx.fillStyle="#fff";ctx.fillRect(0,0,c.width,c.height);
+ ctx.imageSmoothingEnabled=true;
+ ctx.drawImage(bmp,0,bmp.height-stripH,bmp.width,stripH,40,40,bmp.width*scale,stripH*scale);
+ const img=ctx.getImageData(0,0,c.width,c.height),d=img.data;
+ for(let i=0;i<d.length;i+=4){
+  const r=d[i],g=d[i+1],b=d[i+2];
+  const red=(r>110&&r>g+35&&r>b+35);
+  const v=red?0:255;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;
+ }
+ ctx.putImageData(img,0,0);
+ return c;
+}
+async function impOcrRows(rows,onProgress){
+ const T=await impLoadTesseract();
+ let worker=null;
  try{
-  await uploadToBucket(path,file,file.type||"image/jpeg");
-  const {error}=await sb.from("defects").insert({
-   seq:document.getElementById("nSeq").value.trim(),
-   category:document.getElementById("nCat").value,
-   slope:document.getElementById("nSlope").value.trim(),
-   patrol_date:pd.iso,remark:document.getElementById("nRemark").value.trim(),
-   lat,lng,before_photo_path:path,status:"待會勘",
-   history:[{t:new Date().toISOString(),text:"巡查廠商開缺失，待會勘"}]});
-  if(error)throw error;
-  await loadDefects();renderAll();closeDetail(true);
- }catch(err){fail("建立失敗："+err.message);}
+  worker=await T.createWorker("eng");
+  await worker.setParameters({tessedit_char_whitelist:"0123456789./: ",
+   tessedit_pageseg_mode:"6"});
+ }catch(e){worker=null;}
+ for(let i=0;i<rows.length;i++){
+  const r=rows[i];
+  onProgress(i,rows.length,"辨識紅字座標 "+(i+1)+" / "+rows.length);
+  let found=null,text="";
+  for(const ratio of [0.12,0.2]){
+   try{
+    const canvas=await impStampCanvas(r.bytes,r.ext,ratio);
+    const out=worker?await worker.recognize(canvas)
+     :await T.recognize(canvas,"eng");
+    text=(out&&out.data&&out.data.text)||"";
+    found=impParseStampText(text);
+    if(found)break;
+   }catch(e){/* 下一張／換比例 */}
+  }
+  r.ocrText=text.trim();
+  if(found){r.ocrLat=found.lat;r.ocrLng=found.lng;}
+ }
+ if(worker)await worker.terminate().catch(()=>{});
+}
+function impFinalizeRows(rows){
+ rows.forEach(r=>{
+  r.flags=[];
+  if(r.covered)r.flags.push("被覆蓋照片");
+  if(r.ocrLat!=null){r.lat=r.ocrLat;r.lng=r.ocrLng;}
+  else if(r.cellLat!=null){r.lat=r.cellLat;r.lng=r.cellLng;r.flags.push("紅字辨識失敗，用格子座標待確認");}
+  else{r.lat=null;r.lng=null;r.flags.push("無座標，請手動輸入");}
+  if(r.ocrLat!=null&&r.cellLat!=null){
+   const d=distM(r.ocrLat,r.ocrLng,r.cellLat,r.cellLng);
+   if(d>100)r.flags.push("紅字與格子座標差異大（差 "+Math.round(d)+" 公尺，用紅字）");
+  }
+  const dup=r.lat!=null&&SEED.some(d=>d.remark.trim()===r.remark&&r.remark!==""
+   &&distM(d.lat,d.lng,r.lat,r.lng)<10);
+  r.dup=!!dup;
+  if(dup){r.flags.push("疑似重複（同座標同備註已存在）");r.include=false;}
+  else r.include=true;
+ });
+}
+let importRows=[],importFileName="";
+function openImportExcel(){
+ const h=`<button class="close" onclick="closeDetail(true)">✕</button>
+ <h2>匯入巡查 Excel</h2>
+ <div class="kv">選巡查廠商提供的巡查缺失清單 Excel（含照片，照片下方有紅字座標）。<br>
+ 座標<b>以照片紅字為主</b>，Excel 格子座標只對照；匯入前先預覽確認，狀態一律待會勘。</div>
+ <label class="uplabel">巡查缺失清單 Excel（.xlsx）</label>
+ <input type="file" id="impFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+ <div class="impprog" id="impProg" style="display:none"><div id="impProgBar"></div></div>
+ <div class="msg" id="impMsg"></div>
+ <button class="btn green" type="button" id="impStartBtn">判讀並預覽</button>
+ <div id="impPreview"></div>`;
+ document.getElementById("card").innerHTML=h;
+ document.getElementById("card").classList.add("wide");
+ document.getElementById("modal").classList.add("open");
+ document.getElementById("impStartBtn").addEventListener("click",startImportParse);
+}
+function impProgress(done,total,label){
+ const wrap=document.getElementById("impProg"),bar=document.getElementById("impProgBar"),
+       msg=document.getElementById("impMsg");
+ if(wrap)wrap.style.display="block";
+ if(bar)bar.style.width=(total?Math.round(done/total*100):0)+"%";
+ if(msg){msg.className="msg warn";msg.textContent=label;}
+}
+async function startImportParse(){
+ const msg=document.getElementById("impMsg"),btn=document.getElementById("impStartBtn");
+ const file=document.getElementById("impFile").files[0];
+ if(!file){msg.className="msg err";msg.textContent="請先選擇 Excel 檔。";return;}
+ btn.disabled=true;
+ try{
+  importFileName=file.name;
+  impProgress(0,1,"判讀 Excel 照片與欄位…");
+  const parsed=await impParseXlsx(await file.arrayBuffer());
+  importRows=parsed.rows;
+  impProgress(0,importRows.length,"下載紅字辨識程式…");
+  try{await impOcrRows(importRows,impProgress);}
+  catch(e){msg.className="msg warn";
+   msg.textContent="紅字辨識程式載入失敗（"+e.message+"），先用格子座標預覽，請逐筆確認。";}
+  impFinalizeRows(importRows);
+  impProgress(importRows.length,importRows.length,
+   "判讀完成：工作表「"+parsed.sheetName+"」共 "+importRows.length+" 張照片，請確認預覽後匯入。");
+  renderImportPreview();
+ }catch(e){
+  msg.className="msg err";msg.textContent="判讀失敗："+e.message;
+ }finally{btn.disabled=false;}
+}
+function impRowMeta(r,i){
+ const lat=parseFloat(r.lat),lng=parseFloat(r.lng);
+ if(!(lat>20&&lat<27&&lng>118&&lng<123))return {mileage:"—",slopeSeq:""};
+ const tmp={id:-(i+1),slope:r.slope,lat,lng};
+ centrelineCache.delete(tmp.id);slopeCache.delete(tmp.id);
+ const p=centrelineOf(tmp),sp=slopeOf(tmp);
+ return {mileage:p?p.route+" "+p.dirText+" "+p.mileageStr:"500 公尺內無中心線",
+  slopeSeq:sp?"邊坡序"+sp.seq:""};
+}
+function renderImportPreview(){
+ const box=document.getElementById("impPreview");
+ const body=importRows.map((r,i)=>{
+  const meta=impRowMeta(r,i);
+  const url=URL.createObjectURL(new Blob([r.bytes],{type:r.ext==="png"?"image/png":"image/jpeg"}));
+  return `<tr class="${r.include?"":"impOff"}">
+  <td><input type="checkbox" class="impInc" data-i="${i}" ${r.include?"checked":""} onchange="impToggle(${i},this.checked)"></td>
+  <td><img class="impThumb" src="${url}" alt=""></td>
+  <td>${esc(r.seq)}<br><span class="impCell">${esc(r.excel_cell)}</span></td>
+  <td class="impSlope">${esc(r.slope)}<br>${esc(r.remark)}</td>
+  <td>${r.ocrLat!=null?r.ocrLat+", "+r.ocrLng:"—"}</td>
+  <td>${r.cellLat!=null?r.cellLat+", "+r.cellLng:"—"}</td>
+  <td><input type="text" class="impCoord" id="impLat${i}" value="${r.lat!=null?r.lat:""}" inputmode="decimal" placeholder="緯度" onchange="impCoordEdit(${i})">
+      <input type="text" class="impCoord" id="impLng${i}" value="${r.lng!=null?r.lng:""}" inputmode="decimal" placeholder="經度" onchange="impCoordEdit(${i})"></td>
+  <td id="impMeta${i}">${esc(meta.mileage)}<br>${esc(meta.slopeSeq)}</td>
+  <td class="impFlags">${r.flags.map(esc).join("<br>")}</td></tr>`;
+ }).join("");
+ box.innerHTML=`
+ <label>匯入類別</label>
+ <div class="impCatRow">
+  <select class="inp" id="impCat"><option>定期巡查</option><option>特巡</option></select>
+  <input type="text" id="impCatCustom" placeholder="自訂類別名稱（填了以這個為準，例：薔琵颱風後特巡）">
+ </div>
+ <div class="impTableWrap"><table class="impTable">
+ <thead><tr><th>匯入</th><th>照片</th><th>序</th><th>邊坡／備註</th><th>紅字座標</th>
+ <th>格子座標</th><th>採用座標（可改）</th><th>精確里程／邊坡序</th><th>提醒</th></tr></thead>
+ <tbody>${body}</tbody></table></div>
+ <div class="msg" id="impResult"></div>
+ <button class="btn green" type="button" id="impConfirmBtn" onclick="confirmImport()">確認匯入</button>
+ <button class="btn gray" type="button" onclick="closeDetail(true)">取消</button>`;
+ impValidate();
+}
+function impToggle(i,on){importRows[i].include=on;
+ const tr=document.querySelectorAll(".impTable tbody tr")[i];
+ if(tr)tr.classList.toggle("impOff",!on);impValidate();}
+function impCoordEdit(i){
+ const r=importRows[i];
+ r.lat=parseFloat(document.getElementById("impLat"+i).value);
+ r.lng=parseFloat(document.getElementById("impLng"+i).value);
+ if(!isFinite(r.lat))r.lat=null;if(!isFinite(r.lng))r.lng=null;
+ const meta=impRowMeta(r,i);
+ document.getElementById("impMeta"+i).innerHTML=esc(meta.mileage)+"<br>"+esc(meta.slopeSeq);
+ impValidate();
+}
+function impValidate(){
+ const btn=document.getElementById("impConfirmBtn");if(!btn)return;
+ const inc=importRows.filter(r=>r.include);
+ const bad=inc.filter(r=>!(r.lat>20&&r.lat<27&&r.lng>118&&r.lng<123));
+ btn.disabled=!inc.length||bad.length>0;
+ btn.textContent="確認匯入 "+inc.length+" 處"+(bad.length?"（"+bad.length+" 處座標未填）":"");
+}
+async function confirmImport(){
+ const btn=document.getElementById("impConfirmBtn"),res=document.getElementById("impResult");
+ const custom=document.getElementById("impCatCustom").value.trim();
+ const category=custom||document.getElementById("impCat").value;
+ const inc=importRows.map((r,i)=>({r,i})).filter(x=>x.r.include);
+ btn.disabled=true;
+ const stamp=Date.now();let ok=0;const failed=[];
+ for(let n=0;n<inc.length;n++){
+  const {r,i}=inc[n];
+  impProgress(n,inc.length,"匯入中 "+(n+1)+" / "+inc.length+"（序"+r.seq+" "+r.excel_cell+"）");
+  const path="before/import_"+stamp+"_"+i+"."+r.ext;
+  try{
+   const {error:upErr}=await sb.storage.from(PHOTO_BUCKET)
+    .upload(path,new Blob([r.bytes],{type:r.ext==="png"?"image/png":"image/jpeg"}),
+     {contentType:r.ext==="png"?"image/png":"image/jpeg",upsert:true});
+   if(upErr)throw upErr;
+   const {error}=await sb.from("defects").insert({
+    seq:r.seq,category,slope:r.slope,patrol_date:r.patrol_date||null,
+    excel_cell:r.excel_cell,remark:r.remark,lat:r.lat,lng:r.lng,
+    before_photo_path:path,status:"待會勘",
+    history:[{t:new Date().toISOString(),
+     text:"匯入巡查Excel（"+importFileName+"），待會勘"}]});
+   if(error)throw error;
+   ok++;
+  }catch(e){failed.push("序"+r.seq+"（"+r.excel_cell+"）："+e.message);}
+ }
+ impProgress(inc.length,inc.length,"匯入完成");
+ await loadDefects();refreshCatFilter();renderAll();
+ res.className="msg "+(failed.length?"warn":"ok");
+ res.innerHTML="成功匯入 "+ok+" 處（類別："+esc(category)+"，待會勘）。"
+  +(failed.length?"<br>失敗 "+failed.length+" 處：<br>"+failed.map(esc).join("<br>"):"");
+ btn.disabled=false;
+}
+function refreshCatFilter(){
+ const fc=document.getElementById("fCat");if(!fc)return;
+ const cur=fc.value,have=new Set([...fc.options].map(o=>o.value));
+ [...new Set(SEED.map(d=>d.category).filter(Boolean))].forEach(c=>{
+  if(!have.has(c))fc.insertAdjacentHTML("beforeend",`<option>${esc(c)}</option>`);});
+ fc.value=cur;
 }
 
 // ---- 格式化報表（給長官看）：真 .xlsx（ZIP stored + inlineStr，無外部函式庫） ----
@@ -1355,7 +1711,7 @@ function initFilters(){
  document.getElementById("fCat").addEventListener("change",renderList);
  document.getElementById("fText").addEventListener("input",renderList);
  document.getElementById("photoReportBtn").addEventListener("click",openPhotoReport);
- document.getElementById("newDefectBtn").addEventListener("click",openNewDefect);
+ document.getElementById("importExcelBtn").addEventListener("click",openImportExcel);
  document.getElementById("vendorLinksBtn").addEventListener("click",openVendorLinks);
  document.getElementById("logoutBtn").addEventListener("click",async()=>{
   if(vendorToken){location.href=location.pathname;return;}
@@ -1435,8 +1791,8 @@ async function enterApp(user){
  document.getElementById("userLabel").textContent=
   "目前身分："+(profile.role==="vendor"?profile.category:ROLE_LABEL[profile.role]||profile.role)
   +"（"+(profile.email||user.email)+"）";
- document.getElementById("newDefectBtn").style.display=
-  (profile.role==="admin"||profile.role==="patrol")?"":"none";
+ document.getElementById("importExcelBtn").style.display=
+  profile.role==="admin"?"":"none";
  document.getElementById("vendorLinksBtn").style.display=
   profile.role==="admin"?"":"none";
  await loadDefects();
