@@ -47,6 +47,14 @@ main{max-width:920px;margin:0 auto;padding:0 0 10px}
 .mscats{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .mscats .catbtn{border-color:rgba(255,255,255,.6)}
 #msInfo{font-size:13px;margin-top:6px;opacity:.95}
+.mslayers{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:8px;font-size:14px}
+.mslayers label{margin:0;color:#fff;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.mslayers input{width:18px;height:18px;margin:0}
+#msLayerMsg{font-size:13px;margin-top:4px;color:#ffe08a;min-height:0}
+.mileage-label{background:rgba(255,255,255,.88);border:1px solid #14406b;color:#14406b;
+ font-size:11px;font-weight:700;line-height:1.25;padding:1px 4px;border-radius:4px;
+ white-space:nowrap;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.mileage-label .dot{display:block;width:5px;height:5px;border-radius:50%;background:#d32f2f;margin:1px auto 0}
 #msMap{flex:1;min-height:0;z-index:0}
 #msCard{background:#fff;border-top:2px solid #14406b;padding:9px 10px calc(9px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:stretch}
 #msCard img{width:92px;height:69px;object-fit:cover;border-radius:6px;border:1px solid #ccd6df;flex:none;align-self:center}
@@ -200,6 +208,11 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button id="msBack" type="button" onclick="closeMapScreen()">← 返回管理</button><h2>🗺 圖台</h2>
 <div class="mscats" id="msCats"></div>
 <div style="margin-top:8px"><label style="margin:0;color:#fff;font-size:13.5px">底圖 <select id="msBasemap" onchange="switchBasemap(this.value)" style="font-size:14px;padding:6px 8px;border-radius:6px;border:1px solid #9db8cf;max-width:100%"><option value="nlsc-emap" selected>🗺️ 國土測繪 通用電子地圖（等高線+門牌）EMAP</option><option value="nlsc-emap6">🗺️ 國土測繪 通用電子地圖（+門牌）EMAP6</option><option value="nlsc-photo">🇹🇼 國土測繪 正射影像 PHOTO2</option><option value="rudy">⛰️ 魯地圖 MOI.OSM Taiwan TOPO</option><option value="esri-sat">🛰️ Esri 衛星影像</option><option value="osm">OpenStreetMap</option></select></label></div>
+<div class="mslayers">
+<label><input type="checkbox" id="msMileageToggle" checked onchange="toggleMileageLayer(this.checked)">百公尺里程</label>
+<label><input type="checkbox" id="msDrainageToggle" onchange="toggleDrainageLayer(this.checked)">排水設施（測量）</label>
+</div>
+<div id="msLayerMsg"></div>
 <div id="msInfo"></div>
 </div>
 <div id="msMap"></div>
@@ -545,7 +558,11 @@ function openMapScreen(mode,startId){
   if(msIdx<0){const d=SEED.find(x=>x.id===startId);msList=d?[d]:[];msIdx=msList.length?0:-1;}
  }
  document.getElementById("mapScreen").classList.add("open");
- if(!msMap){msMap=L.map("msMap",{maxZoom:21,minZoom:6});baseLayers(msMap);}
+ if(!msMap){msMap=L.map("msMap",{maxZoom:21,minZoom:6,preferCanvas:true});
+  msMap.createPane("drainagePane");msMap.getPane("drainagePane").style.zIndex=350;
+  msMap.createPane("mileagePane");msMap.getPane("mileagePane").style.zIndex=620;
+  baseLayers(msMap);
+  msMap.on("moveend zoomend",updateMileageLayer);}
  renderMapScreen(true);
 }
 function openOverview(){openMapScreen("overview");}
@@ -578,7 +595,8 @@ function renderMapScreen(fit){
   if(fit){
    if(msMode==="overview"&&msList.length>1)msMap.fitBounds(msList.map(d=>[d.lat,d.lng]),{padding:[35,35]});
    else if(msIdx>=0){const d=msList[msIdx];msMap.setView([d.lat,d.lng],16);}
-  }},60);
+  }
+  updateMileageLayer();},60);
 }
 function renderMapMarkers(){
  if(!msMap)return;
@@ -588,6 +606,91 @@ function renderMapMarkers(){
    fillColor:COLORS[s.status],fillOpacity:.95}).addTo(msMap);
   m.on("click",()=>msSelect(i,false));
   msMarkers.push(m);});
+}
+// ===== 圖台圖層：百公尺里程標籤＋測量排水設施 =====
+// 里程資料用已內建的 MILEAGE_CHAINS（國1/國4 百公尺點），只畫目前畫面範圍內。
+// 排水設施 GeoJSON 不內嵌（公開 repo）：放私人 bucket layers/miaoli-pai-shui.json，
+// 機關登入用 signed URL、廠商連結經 vendor-api layer_url 取得，勾選才載入。
+const DRAINAGE_PATH="layers/miaoli-pai-shui.json";
+const MILEAGE_MIN_ZOOM=15,MILEAGE_MAX_LABELS=400;
+let mileageLayer=null,drainageLayer=null,drainageLoading=false;
+function layerMsg(t){const el=document.getElementById("msLayerMsg");if(el)el.textContent=t||"";}
+function mileagePointsInBounds(bounds,zoom){
+ if(!bounds||zoom<MILEAGE_MIN_ZOOM)return[];
+ const out=[];
+ for(const route of["國1","國4"]){
+  for(const pt of(MILEAGE_CHAINS[route]||[])){
+   if(bounds.contains([pt.lat,pt.lng])){
+    out.push({route,meters:pt.meters,lat:pt.lat,lng:pt.lng,label:formatMileageStr(pt.meters)});
+    if(out.length>=MILEAGE_MAX_LABELS)return out;
+   }
+  }
+ }
+ return out;
+}
+function updateMileageLayer(){
+ if(!msMap)return;
+ if(mileageLayer){msMap.removeLayer(mileageLayer);mileageLayer=null;}
+ const toggle=document.getElementById("msMileageToggle");
+ if(toggle&&!toggle.checked)return;
+ const zoom=msMap.getZoom();
+ if(zoom<MILEAGE_MIN_ZOOM){layerMsg("百公尺里程：放大到 "+MILEAGE_MIN_ZOOM+" 級以上才顯示標籤。");return;}
+ const pts=mileagePointsInBounds(msMap.getBounds(),zoom);
+ mileageLayer=L.layerGroup(pts.map(p=>L.marker([p.lat,p.lng],{
+   pane:"mileagePane",interactive:true,title:p.route+" "+p.label,
+   icon:L.divIcon({className:"",iconSize:[58,30],iconAnchor:[29,15],
+    html:`<div class="mileage-label">${esc(p.label)}<span class="dot"></span></div>`})
+  }).bindPopup(esc(p.route+" "+p.label))));
+ mileageLayer.addTo(msMap);
+ if(!drainageLoading)layerMsg(pts.length>=MILEAGE_MAX_LABELS
+  ?"百公尺里程標籤較多，只顯示前 "+MILEAGE_MAX_LABELS+" 個，請再放大。":"");
+}
+function toggleMileageLayer(on){updateMileageLayer();}
+async function drainageSignedUrl(){
+ if(vendorToken){
+  const res=await vendorApi("layer_url");
+  if(!res||!res.url)throw new Error("廠商連結未回傳排水圖層網址");
+  return res.url;
+ }
+ const {data,error}=await sb.storage.from(PHOTO_BUCKET).createSignedUrl(DRAINAGE_PATH,3600);
+ if(error)throw error;
+ if(!data||!data.signedUrl)throw new Error("未取得排水圖層網址");
+ return data.signedUrl;
+}
+async function toggleDrainageLayer(on){
+ if(!msMap)return;
+ if(!on){if(drainageLayer)msMap.removeLayer(drainageLayer);layerMsg("");return;}
+ if(drainageLayer){drainageLayer.addTo(msMap);layerMsg("");return;}
+ if(drainageLoading)return;
+ drainageLoading=true;
+ layerMsg("排水設施載入中…（測量圖層約 7.6MB，第一次較久）");
+ try{
+  const url=await drainageSignedUrl();
+  const r=await fetch(url);
+  if(!r.ok)throw new Error("下載失敗（"+r.status+"）");
+  const geo=await r.json();
+  const renderer=L.canvas({pane:"drainagePane",padding:.5});
+  drainageLayer=L.geoJSON(geo,{
+   renderer,
+   style:f=>({color:"#0077c8",weight:2,opacity:.85,
+    fillColor:"#00a6d6",fillOpacity:(f&&f.geometry&&f.geometry.type==="Polygon")?.18:0}),
+   pointToLayer:(f,latlng)=>L.circleMarker(latlng,{renderer,pane:"drainagePane",
+    radius:3,color:"#005b96",weight:1,fillColor:"#00a6d6",fillOpacity:.9}),
+   onEachFeature:(f,layer)=>{
+    const p=(f&&f.properties)||{};
+    const name=p.name||"排水設施",folder=p.folder||"";
+    layer.bindPopup(`<b>${esc(name)}</b>${folder?`<br>${esc(folder)}`:""}`);
+   }
+  });
+  const toggle=document.getElementById("msDrainageToggle");
+  if(toggle&&toggle.checked)drainageLayer.addTo(msMap);
+  const n=(geo&&geo.features)?geo.features.length:0;
+  layerMsg("排水設施已載入"+(n?"（"+n.toLocaleString()+" 個圖徵）":"")+"，點線/點可看名稱。");
+ }catch(err){
+  const toggle=document.getElementById("msDrainageToggle");
+  if(toggle)toggle.checked=false;
+  layerMsg("排水設施載入失敗："+(err&&err.message?err.message:err)+"（請確認圖層檔已上傳，稍後再勾選重試）");
+ }finally{drainageLoading=false;}
 }
 function renderMsCard(){
  const el=document.getElementById("msCard");
