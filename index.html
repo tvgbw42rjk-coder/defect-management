@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/24 22:05）</title>
+<title>缺失改善管理（線上版 2026/12/24 22:13）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -167,7 +167,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/24 22:05）</h1>
+<h1>缺失改善管理（線上版 2026/12/24 22:13）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -175,7 +175,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/24 22:05）</h1>
+<h1>缺失改善管理（線上版 2026/12/24 22:13）</h1>
 <div class="sub">線上版：資料存在雲端（Supabase），手機與桌機即時同步；機關／巡查登入使用，廠商用專屬連結免登入、只看得到指派給自己類別的缺失。</div>
 <div class="bar">
 <span id="userLabel"></span>
@@ -183,6 +183,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button id="vendorLinksBtn" type="button" style="display:none">🔗 廠商連結</button>
 <button id="logoutBtn" type="button">登出</button>
 <button id="photoReportBtn" type="button">報表（照片比對）</button>
+<select id="reportPhotoMode" title="Excel 照片品質"><option value="thumb">照片縮圖（小檔案）</option><option value="hq">照片高畫質（1600px）</option></select>
 <button id="reportBtn" type="button">匯出報表（Excel）</button>
 <button id="exportBtn" type="button">匯出 CSV 清單</button>
 </div>
@@ -1148,20 +1149,20 @@ function xlsxZip(files){ // files: [{name, text|data:Uint8Array}] stored（不�
  for(const c of chunks.concat(central,[end])){out.set(c,p);p+=c.length;}
  return out;
 }
-async function fetchReportPhoto(url){
+async function fetchReportPhoto(url,maxDim,quality){maxDim=maxDim||360;quality=quality||0.8;
  if(!url)throw new Error("無照片");
  const res=await fetch(url);if(!res.ok)throw new Error("照片下載失敗 "+res.status);
  const orig=await res.blob();
  // 強制轉 JPEG（PNG 原圖在部分手機 Excel 顯示異常）；兩種轉法都試，驗證 JPEG magic
  const isJpeg=b=>b[0]===0xFF&&b[1]===0xD8;
  for(const conv of [
-   async()=>downscaleBlob(orig,360,0.8),
+   async()=>downscaleBlob(orig,maxDim,quality),
    async()=>{const bmp=await createImageBitmap(orig);
-     const sc=Math.min(1,360/Math.max(bmp.width,bmp.height));
+     const sc=Math.min(1,maxDim/Math.max(bmp.width,bmp.height));
      const c=document.createElement("canvas");
      c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);
      c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
-     return new Promise((res2,rej)=>c.toBlob(b=>b?res2(b):rej(new Error("轉檔失敗")),"image/jpeg",0.8));}]){
+     return new Promise((res2,rej)=>c.toBlob(b=>b?res2(b):rej(new Error("轉檔失敗")),"image/jpeg",quality));}]){
   try{const bytes=new Uint8Array(await (await conv()).arrayBuffer());
    if(isJpeg(bytes))return {bytes,ext:"jpg"};}catch(e){/* 試下一種 */}
  }
@@ -1171,7 +1172,7 @@ async function fetchReportPhoto(url){
  if(bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4E&&bytes[3]===0x47)return {bytes,ext:"png"};
  throw new Error("照片格式不支援");
 }
-async function buildReportXlsx(){
+async function buildReportXlsx(mode){const hq=mode==="hq";const photoMaxDim=hq?1600:360,photoQuality=hq?0.85:0.8;
  const rows=filtered();
  const escX=v=>String(v==null?"":v).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"")
   .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -1188,34 +1189,41 @@ async function buildReportXlsx(){
  const vdCount=v=>rows.filter(d=>(state[d.id].vendor||"未指派")===v).length;
  const summary1="狀態統計："+["已指派未改善","待確認","已完成","退回重改","待會勘"].map(st=>`${st} ${stCount(st)} 處`).join("　｜　");
  const summary2="指派統計："+VENDORS.concat(["未指派"]).map(v=>`${v} ${vdCount(v)} 處`).join("　｜　");
- const head=["邊坡序","邊坡範圍","座標精確里程","邊坡分級／型態","缺失說明（照片備註）","巡查日期","建議改善方式","指派改善","改善期限","狀態","改善日期","照片驗證","改善前照片","改善後照片"];
- const widths=[8,38,22,22,30,11,30,11,11,14,11,24,22,22];
+ const head=["邊坡序","邊坡範圍","座標精確里程","邊坡分級／型態","缺失說明（照片備註）","巡查日期","建議改善方式","指派改善","改善期限","狀態","改善日期","照片驗證"]
+  .concat(hq?["改善後拍攝時間","改善後拍攝座標","距缺失點（公尺）"]:[]).concat(["改善前照片","改善後照片"]);
+ const widths=[8,38,22,22,30,11,30,11,11,14,11,24].concat(hq?[20,24,14]:[]).concat([22,22]);
+ const photoCol=hq?15:12;
  const NC=head.length,lastCol=colName(NC-1),lastRow=5+rows.length;
  const statusStyle={"待會勘":ST.stWait,"已指派未改善":ST.stAssigned,"待確認":ST.stReview,"已完成":ST.stDone,"退回重改":ST.stReturn};
  // 改善前／後照片：下載縮圖後嵌入 xlsx；單張失敗不擋整份報表
  const photoJobs=[];
  rows.forEach((d,i)=>{const sub=state[d.id].submission;
-  photoJobs.push({i,col:12,url:d.photo||""});
-  photoJobs.push({i,col:13,url:sub&&sub.photo?sub.photo:"",noneText:"尚未上傳"});});
+  photoJobs.push({i,col:photoCol,url:d.photo||""});
+  photoJobs.push({i,col:photoCol+1,url:sub&&sub.photo?sub.photo:"",noneText:"尚未上傳"});});
  const photos=new Map(); // "i,col" -> {bytes,ext} | {error} | {none}
  let jobIdx=0;
  await Promise.all(Array.from({length:Math.min(6,photoJobs.length)},async()=>{
   while(jobIdx<photoJobs.length){const job=photoJobs[jobIdx++],key=job.i+","+job.col;
    if(!job.url){photos.set(key,job.noneText?{none:job.noneText}:{error:1});continue;}
-   try{photos.set(key,await fetchReportPhoto(job.url));}
+   try{photos.set(key,await fetchReportPhoto(job.url,photoMaxDim,photoQuality));}
    catch(e){photos.set(key,{error:1});}}}));
  const photoCellText=(i,col)=>{const ph=photos.get(i+","+col);
   return ph&&ph.bytes?"":ph&&ph.none?ph.none:"照片載入失敗";};
  const body=rows.map((d,i)=>{const s=state[d.id],m=s.meeting||{},sub=s.submission||{};
   const cl=centrelineOf(d),sp=slopeOf(d),r=6+i,alt=i%2;
   const grade=sp?`${sp.grade}級邊坡${sp.priority?"・優先關注":""}・${sp.type}`:"";
+  const hasSub=!!(sub.photo||sub.photoPath),verified=subVerified(sub);
+  const paramVals=!hasSub?["","",""]:verified?[
+   sub.captureTimeISO?fmtDT(sub.captureTimeISO):(sub.captureTime||""),
+   sub.lat!=null&&sub.lng!=null?`${sub.lat}, ${sub.lng}`:"非原檔無座標",
+   Math.round(sub.distance)]:["","非原檔無座標",""];
   const vals=[sp?sp.seq:"",displaySlope(d),cl?`${cl.route} ${cl.dirText} ${cl.mileageStr}`:"",grade,
    d.remark||"",fmtGreg(d.patrol_date),m.method||"",s.vendor||"未指派",
-   fmtGreg(s.deadline),s.status,fmtGreg(sub.improveDate),subVerifyText(sub),
-   photoCellText(i,12),photoCellText(i,13)];
-  const styles=[alt?ST.cAlt:ST.c,alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,
-   alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,
-   alt?ST.cAlt:ST.c,statusStyle[s.status]||(alt?ST.cAlt:ST.c),alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c];
+   fmtGreg(s.deadline),s.status,fmtGreg(sub.improveDate),subVerifyText(sub)]
+   .concat(hq?paramVals:[]).concat([photoCellText(i,photoCol),photoCellText(i,photoCol+1)]);
+  const cSt=alt?ST.cAlt:ST.c,lSt=alt?ST.lAlt:ST.l;
+  const styles=[cSt,lSt,cSt,cSt,lSt,cSt,lSt,cSt,cSt,
+   statusStyle[s.status]||cSt,cSt,cSt].concat(hq?[cSt,cSt,cSt]:[]).concat([cSt,cSt]);
   return `<row r="${r}" ht="82.5" customHeight="1">`+vals.map((v,c)=>cell(r,c,v,styles[c])).join("")+`</row>`;}).join("\n");
  const mergedRow=(r,h,v,style)=>`<row r="${r}" ht="${h}" customHeight="1">${cell(r,0,v,style)}`+
   Array.from({length:NC-1},(_,c)=>cell(r,c+1,"",style)).join("")+`</row>`;
@@ -1260,7 +1268,7 @@ ${body}
 <definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'缺失改善情形'!$1:$5</definedName></definedNames>
 </workbook>`;
  const media=[],anchors=[];let imgNo=0;
- rows.forEach((d,i)=>{[12,13].forEach(col=>{const ph=photos.get(i+","+col);
+ rows.forEach((d,i)=>{[photoCol,photoCol+1].forEach(col=>{const ph=photos.get(i+","+col);
   if(!ph||!ph.bytes)return;imgNo++;
   const name=`xl/media/image${imgNo}.${ph.ext}`;
   media.push({name,data:ph.bytes,rId:"rId"+imgNo});
@@ -1350,11 +1358,12 @@ function initFilters(){
   await sb.auth.signOut();location.reload();});
  document.getElementById("reportBtn").addEventListener("click",async()=>{
   const btn=document.getElementById("reportBtn"),oldText=btn.textContent;
+  const mode=document.getElementById("reportPhotoMode").value;
   btn.disabled=true;btn.textContent="產生報表中（下載照片）…";
   try{
-   const blob=new Blob([await buildReportXlsx()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+   const blob=new Blob([await buildReportXlsx(mode)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
    const a=document.createElement("a");a.href=URL.createObjectURL(blob);
-   a.download="邊坡巡查缺失改善情形表_"+todayStr().replace(/-/g,"")+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+   a.download="邊坡巡查缺失改善情形表_"+todayStr().replace(/-/g,"")+(mode==="hq"?"_高畫質":"")+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   }catch(e){alert("報表產生失敗："+(e&&e.message?e.message:e));}
   finally{btn.disabled=false;btn.textContent=oldText;}});
  document.getElementById("exportBtn").addEventListener("click",()=>{
