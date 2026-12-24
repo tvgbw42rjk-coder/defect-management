@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/24 23:41）</title>
+<title>缺失改善管理（線上版 2026/12/24 23:46）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -108,6 +108,10 @@ textarea{min-height:64px}
 .dispatch .dcounter{font-size:13.5px;font-weight:700;color:#14406b;min-width:52px;text-align:center}
 .dispatch .msg{margin-top:7px}
 .dispatch .autohint{font-size:12.5px;color:#3d5a76;margin-top:6px}
+.dispatch .navrow{flex-wrap:nowrap;margin-top:6px}
+.dispatch .navrow .navbtn{flex:1 1 0;min-width:0}
+.dispatch .donerow{margin-top:6px}
+.dispatch .donerow button{width:100%}
 .datehint{font-size:12.5px;color:#52626f;margin-top:3px}
 .hist{font-size:13px;line-height:1.7;color:#3d4c59;border-top:1px solid #e2e8ee;margin-top:12px;padding-top:8px}
 a.nav{color:#0b5cad;font-weight:700}
@@ -183,7 +187,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/24 23:41）</h1>
+<h1>缺失改善管理（線上版 2026/12/24 23:46）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -191,7 +195,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/24 23:41）</h1>
+<h1>缺失改善管理（線上版 2026/12/24 23:46）</h1>
 <div class="sub">線上版：資料存在雲端（Supabase），手機與桌機即時同步；機關／巡查登入使用，廠商用專屬連結免登入、只看得到指派給自己類別的缺失。</div>
 <div class="bar">
 <span id="userLabel"></span>
@@ -869,13 +873,15 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
    <option value=""${!s.vendor?" selected":""}>未指派（請選擇）</option>
    ${VENDORS.map(v=>`<option value="${v}"${s.vendor===v?" selected":""}>${v}</option>`).join("")}</select>
   <button type="button" id="dispatchSaveBtn" onclick="saveMeeting(${d.id})">存檔及指派</button>
-  ${s.status==="已完成"
-   ?`<button type="button" class="reopenbtn" id="directCompleteBtn" onclick="toggleDirectComplete(${d.id})">改回已指派未改善</button>`
-   :`<button type="button" class="donebtn" id="directCompleteBtn" onclick="toggleDirectComplete(${d.id})">直接歸類已完成</button>`}
+ </div><div class="drow navrow">
   <button type="button" class="navbtn" id="detailPrevBtn" onclick="detailNav(-1)"${navIdx<=0?" disabled":""}>▲ 上一筆</button>
   <span class="dcounter" id="detailCounter">${navIdx+1} / ${navArr.length}</span>
   <button type="button" class="navbtn" id="detailNextBtn" onclick="detailNav(1)"${navIdx>=navArr.length-1?" disabled":""}>▼ 下一筆</button>
- </div><div class="autohint">按上一筆／下一筆（或關閉）會自動存檔，不用先按存檔及指派。</div><div class="msg" id="dispatchMsg"></div></div>`:""}
+ </div><div class="autohint">按上一筆／下一筆（或關閉）會自動存檔，不用先按存檔及指派。</div>
+ <div class="donerow">${s.status==="已完成"
+   ?`<button type="button" class="reopenbtn" id="directCompleteBtn" onclick="toggleDirectComplete(${d.id})">改回已指派未改善</button>`
+   :`<button type="button" class="donebtn" id="directCompleteBtn" onclick="toggleDirectComplete(${d.id})">直接歸類已完成</button>`}</div>
+ <div class="msg" id="dispatchMsg"></div></div>`:""}
  ${uploadHtml}
  <div class="kv"><b>類別</b> ${esc(d.category)}　<b>巡查日期</b> ${esc(fmtGreg(d.patrol_date))}<br>
  <b>邊坡範圍</b> ${esc(displaySlope(d))}<br>
