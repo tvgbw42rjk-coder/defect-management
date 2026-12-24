@@ -515,8 +515,8 @@ function slopeTypeText(d){const sp=slopeOf(d);return sp?sp.type:"";}
 function displaySlope(d){const sp=slopeOf(d);if(!sp)return"";
  if(sp.start!=null){const f=m=>Math.floor(m/1000)+"K+"+String(m%1000).padStart(3,"0");
   const route=sp.route.replace(/^國(\d)$/,"國道$1號");
-  return `（邊坡序${sp.seq}，${route}${sp.dir}${f(sp.start)}~${f(sp.end)}）`;}
- return `（邊坡序${sp.seq}，${sp.raw||cleanSlope(d.slope)}）`;}
+  return `邊坡序${sp.seq}，${route}${sp.dir}${f(sp.start)}~${f(sp.end)}`;}
+ return `邊坡序${sp.seq}，${sp.raw||cleanSlope(d.slope)}`;}
 function slopeSeqLabel(d){const sp=slopeOf(d);return sp?"邊坡序"+sp.seq:"邊坡序";}
 function slopeLines(d){return `<b>邊坡分級</b> ${esc(slopeGradeText(d))}<br><b>邊坡型態</b> ${esc(slopeTypeText(d))}<br>`;}
 function coordNavHtml(d,stop){return `<b>座標</b> ${d.lat}, ${d.lng}　<a class="nav" target="_blank" rel="noopener"${stop?' onclick="event.stopPropagation()"':""} href="https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}">🧭 Google 地圖導航</a>`;}
