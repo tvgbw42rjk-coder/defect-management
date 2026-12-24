@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/24 23:07）</title>
+<title>缺失改善管理（線上版 2026/12/24 23:22）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -181,7 +181,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/24 23:07）</h1>
+<h1>缺失改善管理（線上版 2026/12/24 23:22）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -189,7 +189,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/24 23:07）</h1>
+<h1>缺失改善管理（線上版 2026/12/24 23:22）</h1>
 <div class="sub">線上版：資料存在雲端（Supabase），手機與桌機即時同步；機關／巡查登入使用，廠商用專屬連結免登入、只看得到指派給自己類別的缺失。</div>
 <div class="bar">
 <span id="userLabel"></span>
@@ -537,7 +537,7 @@ function displaySlope(d){const sp=slopeOf(d);if(!sp)return"";
 function slopeSeqLabel(d){const sp=slopeOf(d);return sp?"邊坡序"+sp.seq:"邊坡序";}
 function unfinishedSlopeSummary(rows){const un=rows.filter(d=>state[d.id].status!=="已完成");
  const set=new Set(un.map(d=>{const sp=slopeOf(d);return sp?"s"+sp.seq:"u"+d.id;}));
- return `未改善完成涉及邊坡：${set.size} 處（缺失 ${un.length} 處）`;}
+ return `未改善完成邊坡：${set.size} 處（缺失 ${un.length} 處）`;}
 function slopeLines(d){return `<b>邊坡分級</b> ${esc(slopeGradeText(d))}<br><b>邊坡型態</b> ${esc(slopeTypeText(d))}<br>`;}
 function coordNavHtml(d,stop){return `<b>座標</b> ${d.lat}, ${d.lng}　<a class="nav" target="_blank" rel="noopener"${stop?' onclick="event.stopPropagation()"':""} href="https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}">🧭 Google 地圖導航</a>`;}
 // ---- maps: lazy-init only when shown (overview / detail), never on load ----
@@ -1553,7 +1553,7 @@ async function buildReportXlsx(mode){const hq=mode==="hq";const photoMaxDim=hq?1
  const stCount=st=>rows.filter(d=>state[d.id].status===st).length;
  const vdCount=v=>rows.filter(d=>(state[d.id].vendor||"未指派")===v).length;
  const summary1="狀態統計："+["已指派未改善","待確認","已完成","退回重改","待會勘"].map(st=>`${st} ${stCount(st)} 處`).join("　｜　");
- const summary2="指派統計："+VENDORS.concat(["未指派"]).map(v=>`${v} ${vdCount(v)} 處`).join("　｜　");
+ const summary2="指派統計："+VENDORS.concat(["未指派"]).filter(v=>vdCount(v)>0).map(v=>`${v} ${vdCount(v)} 處`).join("　｜　");
  const head=["邊坡序","邊坡範圍","座標精確里程","邊坡分級／型態","缺失說明（照片備註）","巡查日期","建議改善方式","指派改善","改善期限","狀態","改善日期","照片驗證"]
   .concat(hq?["改善後拍攝時間","改善後拍攝座標","距缺失點（公尺）"]:[]).concat(["改善前照片","改善後照片"]);
  const widths=[8,38,22,22,30,11,30,11,11,14,11,24].concat(hq?[20,24,14]:[]).concat([22,22]);
@@ -1665,7 +1665,7 @@ function buildPhotoReport(){
  const stCount=st=>rows.filter(d=>state[d.id].status===st).length;
  const vdCount=v=>rows.filter(d=>(state[d.id].vendor||"未指派")===v).length;
  const summary1="狀態統計："+["已指派未改善","待確認","已完成","退回重改","待會勘"].map(st=>`${st} ${stCount(st)} 處`).join("　｜　");
- const summary2="指派統計："+VENDORS.concat(["未指派"]).map(v=>`${v} ${vdCount(v)} 處`).join("　｜　");
+ const summary2="指派統計："+VENDORS.concat(["未指派"]).filter(v=>vdCount(v)>0).map(v=>`${v} ${vdCount(v)} 處`).join("　｜　");
  const kv=(k,v)=>`<div><b>${k}</b> ${esc(v||"（未填）")}</div>`;
  const blocks=rows.map((d,i)=>{const s=state[d.id],m=s.meeting||{},sub=s.submission;
   const after=sub&&sub.photo
