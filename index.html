@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/25 01:55）</title>
+<title>缺失改善管理（線上版 2026/12/25 02:02）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -28,7 +28,7 @@ main{max-width:920px;margin:0 auto;padding:0 0 10px}
 #catbar .catbtn[data-st="已完成"]{background:#1e9e57;border-color:#1e9e57}
 #catbar .catbtn[data-st="待確認"]{background:#f2c200;border-color:#d9a800;color:#3a2e00}
 #catbar .catbtn[data-st="退回重改"]{background:#d93025;border-color:#d93025}
-#catbar .catbtn.on{box-shadow:0 0 0 3px #fff,0 0 0 6px #333;transform:scale(1.06)}
+#catbar .catbtn.on{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 5px #333}
 #overviewBtn{margin-left:auto;background:#14406b;color:#fff;border:0;border-radius:8px;padding:9px 16px;font-size:15px;font-weight:700;cursor:pointer}
 .filters{padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;border-bottom:1px solid #e2e8ee}
 .filters select,.filters input{width:100%;padding:7px;font-size:14px;border:1px solid #b9c6d2;border-radius:6px}
@@ -208,7 +208,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 01:55）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 02:02）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -216,7 +216,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 01:55）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 02:02）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -796,7 +796,7 @@ function filtered(catOverride,statusOverride){
   return ka[0]-kb[0]||ka[1]-kb[1]||a.id-b.id;});
  return arr;
 }
-const STATUS_BTNS=["已指派未改善","已完成","待確認","退回重改"];
+const STATUS_BTNS=["已指派未改善","已完成","退回重改","待確認"];
 function renderCatbar(){
  const cur=document.getElementById("fStatus").value;
  const vis=filtered(undefined,""); // counts respect all filters except status itself
