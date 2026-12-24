@@ -504,7 +504,10 @@ function slopeOf(d){
  }
  slopeCache.set(d.id,found);return found;
 }
-function slopeGradeText(d){const sp=slopeOf(d);return sp?`${sp.grade}級邊坡${sp.priority?"・優先關注":""}（邊坡序${sp.seq}）`:"未對應邊坡";}
+function slopeGradeText(d){const sp=slopeOf(d);if(!sp)return"未對應邊坡";
+ const fmtM=m=>`${Math.floor(m/1000)}K+${String(m%1000).padStart(3,"0")}`;
+ const range=sp.start!=null?`，${fmtM(sp.start)}~${fmtM(sp.end)}`:"";
+ return `${sp.grade}級邊坡${sp.priority?"・優先關注":""}（邊坡序${sp.seq}${range}）`;}
 function slopeTypeText(d){const sp=slopeOf(d);return sp?sp.type:"未對應邊坡";}
 function slopeLines(d){return `<b>邊坡分級</b> ${esc(slopeGradeText(d))}<br><b>邊坡型態</b> ${esc(slopeTypeText(d))}<br>`;}
 // ---- maps: lazy-init only when shown (overview / detail), never on load ----
