@@ -519,6 +519,7 @@ function displaySlope(d){const sp=slopeOf(d);if(!sp)return"";
  return `（邊坡序${sp.seq}，${sp.raw||cleanSlope(d.slope)}）`;}
 function slopeSeqLabel(d){const sp=slopeOf(d);return sp?"邊坡序"+sp.seq:"邊坡序";}
 function slopeLines(d){return `<b>邊坡分級</b> ${esc(slopeGradeText(d))}<br><b>邊坡型態</b> ${esc(slopeTypeText(d))}<br>`;}
+function coordNavHtml(d,stop){return `<b>座標</b> ${d.lat}, ${d.lng}　<a class="nav" target="_blank" rel="noopener"${stop?' onclick="event.stopPropagation()"':""} href="https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}">🧭 Google 地圖導航</a>`;}
 // ---- maps: lazy-init only when shown (overview / detail), never on load ----
 // 底圖定義與 GPS 圖台桌機 v85 baseMapDefs 相同（URL/options 照抄）；OSM 沿用試用版原有定義
 const BASEMAP_DEFS={
@@ -710,10 +711,9 @@ function renderMsCard(){
  const d=msList[msIdx],s=state[d.id],m=s.meeting||{};
  el.innerHTML=`<img src="${d.thumb||d.photo}" alt="缺失照片" decoding="async" onerror="thumbFallback(this,${d.id})">
  <div id="msCardInfo"><div class="t">${esc(slopeSeqLabel(d))}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
- <div class="m">${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br><b>邊坡範圍</b> ${esc(displaySlope(d))}<br>${slopeLines(d)}<b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}
+ <div class="m">${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br><b>邊坡範圍</b> ${esc(displaySlope(d))}<br>${slopeLines(d)}${coordNavHtml(d)}<br><b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}
  ${s.vendor?`<br>指派 ${esc(s.vendor)}`:""}${s.deadline?`｜期限 ${esc(fmtGreg(s.deadline))}`:""}
- ${m.method?`<br><b>建議改善方式</b> ${esc(m.method)}`:""}
- <br><a class="nav" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}">🧭 Google 地圖導航</a></div></div>
+ ${m.method?`<br><b>建議改善方式</b> ${esc(m.method)}`:""}</div></div>
  <div class="msnav">
  <button type="button" id="msPrevBtn" onclick="msPrev()"${msIdx<=0?" disabled":""}>▲ 上一筆</button>
  <div id="msCounter">${msIdx+1} / ${msList.length}</div>
@@ -773,7 +773,7 @@ function renderList(){
   return `<div class="item${d.id===selectedId?" sel":""}" onclick="pick(${d.id})">
    <span class="thumbwrap" title="點照片看圖台" onclick="event.stopPropagation();openMapFromPhoto(${d.id})"><img class="thumb" src="${d.thumb||d.photo}" alt="缺失照片" loading="lazy" decoding="async" onerror="thumbFallback(this,${d.id})"><span class="hint">🗺 圖台</span></span>
    <div><div class="t">${esc(slopeSeqLabel(d))}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
-   <div class="m">${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br><b>邊坡範圍</b> ${esc(displaySlope(d))}<br>${slopeLines(d)}<b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}${s.vendor?`<br>指派 ${esc(s.vendor)}`:""}${s.deadline?`｜期限 ${esc(fmtGreg(s.deadline))}${od?"（已逾期）":""}`:""}</div></div></div>`;}).join("")
+   <div class="m">${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br><b>邊坡範圍</b> ${esc(displaySlope(d))}<br>${slopeLines(d)}${coordNavHtml(d,true)}<br><b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}${s.vendor?`<br>指派 ${esc(s.vendor)}`:""}${s.deadline?`｜期限 ${esc(fmtGreg(s.deadline))}${od?"（已逾期）":""}`:""}</div></div></div>`;}).join("")
   :`<div class="item">目前身分看不到符合條件的缺失。${VENDORS.includes(role)?"（"+role+"只看得到機關指派給自己的，尚未指派時清單是空的）":""}</div>`;
 }
 function pick(id){openDetail(id);}
@@ -850,8 +850,8 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
  ${uploadHtml}
  <div class="kv"><b>類別</b> ${esc(d.category)}　<b>巡查日期</b> ${esc(fmtGreg(d.patrol_date))}<br>
  <b>邊坡範圍</b> ${esc(displaySlope(d))}<br>
- <b>座標</b> ${d.lat}, ${d.lng}　<a class="nav" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${d.lat},${d.lng}">🧭 Google 地圖導航</a><br>
- ${slopeLines(d)}<b>座標精確里程</b> ${esc(centrelineText(d))}<br>
+ ${slopeLines(d)}${coordNavHtml(d)}<br>
+ <b>座標精確里程</b> ${esc(centrelineText(d))}<br>
  <b>照片備註</b> ${esc(d.remark||"（無）")}<br>
  ${s.vendor?`<b>指派改善</b> ${esc(s.vendor)}　`:"<b>指派改善</b> （未指派）　"}${s.deadline?`<b>改善期限</b> ${esc(fmtGreg(s.deadline))}`:""}
  ${d.note?`<br><b>備註</b> ${esc(d.note)}`:""}</div>
@@ -1174,15 +1174,15 @@ async function buildReportXlsx(){
  const vdCount=v=>rows.filter(d=>(state[d.id].vendor||"未指派")===v).length;
  const summary1="狀態統計："+["已指派未改善","待確認","已完成","退回重改","待會勘"].map(st=>`${st} ${stCount(st)} 處`).join("　｜　");
  const summary2="指派統計："+VENDORS.concat(["未指派"]).map(v=>`${v} ${vdCount(v)} 處`).join("　｜　");
- const head=["項次","邊坡序","邊坡範圍","座標精確里程","邊坡分級／型態","缺失說明（照片備註）","巡查日期","建議改善方式","指派改善","改善期限","狀態","改善日期","照片驗證","改善前照片","改善後照片"];
- const widths=[6,8,38,22,22,30,11,30,11,11,14,11,24,18,18];
+ const head=["邊坡序","邊坡範圍","座標精確里程","邊坡分級／型態","缺失說明（照片備註）","巡查日期","建議改善方式","指派改善","改善期限","狀態","改善日期","照片驗證","改善前照片","改善後照片"];
+ const widths=[8,38,22,22,30,11,30,11,11,14,11,24,18,18];
  const NC=head.length,lastCol=colName(NC-1),lastRow=5+rows.length;
  const statusStyle={"待會勘":ST.stWait,"已指派未改善":ST.stAssigned,"待確認":ST.stReview,"已完成":ST.stDone,"退回重改":ST.stReturn};
  // 改善前／後照片：下載縮圖後嵌入 xlsx；單張失敗不擋整份報表
  const photoJobs=[];
  rows.forEach((d,i)=>{const sub=state[d.id].submission;
-  photoJobs.push({i,col:13,url:d.photo||""});
-  photoJobs.push({i,col:14,url:sub&&sub.photo?sub.photo:"",noneText:"尚未上傳"});});
+  photoJobs.push({i,col:12,url:d.photo||""});
+  photoJobs.push({i,col:13,url:sub&&sub.photo?sub.photo:"",noneText:"尚未上傳"});});
  const photos=new Map(); // "i,col" -> {bytes,ext} | {error} | {none}
  let jobIdx=0;
  await Promise.all(Array.from({length:Math.min(6,photoJobs.length)},async()=>{
@@ -1195,11 +1195,11 @@ async function buildReportXlsx(){
  const body=rows.map((d,i)=>{const s=state[d.id],m=s.meeting||{},sub=s.submission||{};
   const cl=centrelineOf(d),sp=slopeOf(d),r=6+i,alt=i%2;
   const grade=sp?`${sp.grade}級邊坡${sp.priority?"・優先關注":""}・${sp.type}`:"";
-  const vals=[i+1,sp?sp.seq:"",displaySlope(d),cl?`${cl.route} ${cl.dirText} ${cl.mileageStr}`:"",grade,
+  const vals=[sp?sp.seq:"",displaySlope(d),cl?`${cl.route} ${cl.dirText} ${cl.mileageStr}`:"",grade,
    d.remark||"",fmtGreg(d.patrol_date),m.method||"",s.vendor||"未指派",
    fmtGreg(s.deadline),s.status,fmtGreg(sub.improveDate),subVerifyText(sub),
-   photoCellText(i,13),photoCellText(i,14)];
-  const styles=[alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,
+   photoCellText(i,12),photoCellText(i,13)];
+  const styles=[alt?ST.cAlt:ST.c,alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,
    alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,alt?ST.lAlt:ST.l,alt?ST.cAlt:ST.c,
    alt?ST.cAlt:ST.c,statusStyle[s.status]||(alt?ST.cAlt:ST.c),alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c,alt?ST.cAlt:ST.c];
   return `<row r="${r}" ht="90" customHeight="1">`+vals.map((v,c)=>cell(r,c,v,styles[c])).join("")+`</row>`;}).join("\n");
@@ -1246,7 +1246,7 @@ ${body}
 <definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">'缺失改善情形'!$1:$5</definedName></definedNames>
 </workbook>`;
  const media=[],anchors=[];let imgNo=0;
- rows.forEach((d,i)=>{[13,14].forEach(col=>{const ph=photos.get(i+","+col);
+ rows.forEach((d,i)=>{[12,13].forEach(col=>{const ph=photos.get(i+","+col);
   if(!ph||!ph.bytes)return;imgNo++;
   const name=`xl/media/image${imgNo}.${ph.ext}`;
   media.push({name,data:ph.bytes,rId:"rId"+imgNo});
@@ -1285,12 +1285,13 @@ function buildPhotoReport(){
    ?`<figure><img src="${sub.photo}" alt="改善後照片"><figcaption>改善後照片｜改善日期 ${esc(fmtGreg(sub.improveDate)||"（未填）")}｜${subVerifyHtml(sub)}</figcaption></figure>`
    :`<figure><div class="rplaceholder">尚未上傳改善後照片</div><figcaption>改善後照片｜（尚未上傳）</figcaption></figure>`;
   return `<section class="rblock">
-  <div class="rhead">項次 ${i+1}　${esc(slopeSeqLabel(d))}｜${esc(d.remark||"")}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
+  <div class="rhead">${esc(slopeSeqLabel(d))}｜${esc(d.remark||"")}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
   <div class="rkv">
   ${kv("邊坡範圍",displaySlope(d))}
-  ${kv("座標精確里程",centrelineText(d))}
   ${kv("邊坡分級",slopeGradeText(d))}
   ${kv("邊坡型態",slopeTypeText(d))}
+  <div>${coordNavHtml(d)}</div>
+  ${kv("座標精確里程",centrelineText(d))}
   ${kv("缺失說明（照片備註）",d.remark)}
   ${kv("巡查日期",fmtGreg(d.patrol_date))}
   ${kv("建議改善方式",m.method)}
