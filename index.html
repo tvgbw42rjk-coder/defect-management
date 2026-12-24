@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/25 02:02）</title>
+<title>缺失改善管理（線上版 2026/12/25 02:03）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -208,7 +208,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 02:02）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 02:03）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -216,7 +216,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 02:02）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 02:03）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -801,7 +801,7 @@ function renderCatbar(){
  const cur=document.getElementById("fStatus").value;
  const vis=filtered(undefined,""); // counts respect all filters except status itself
  document.getElementById("catbar").innerHTML=[""].concat(STATUS_BTNS).map(st=>
-  `<button type="button" class="catbtn${cur===st?" on":""}" data-st="${st}" onclick="setStatusFilter('${st}')">${st||"全部"} ${st?vis.filter(d=>state[d.id].status===st).length:vis.length}</button>`).join("")
+  `<button type="button" class="catbtn${cur===st?" on":""}" data-st="${st}" onclick="setStatusFilter('${st}')">${st==="待確認"?"改善後待確認":(st||"全部")} ${st?vis.filter(d=>state[d.id].status===st).length:vis.length}</button>`).join("")
   +`<button type="button" id="overviewBtn" onclick="openOverview()">🗺 點位總覽</button>`;
 }
 function setStatusFilter(st){document.getElementById("fStatus").value=st;renderCatbar();renderList();}
