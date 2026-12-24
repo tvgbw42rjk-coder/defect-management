@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/25 00:34）</title>
+<title>缺失改善管理（線上版 2026/12/25 00:41）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -98,6 +98,15 @@ textarea{min-height:64px}
 .uppreview img{display:block;width:100%;max-height:260px;object-fit:contain;border-radius:10px;background:#eef2f5}
 .uppreview .noprev{padding:14px;border:1px dashed #9db2c3;border-radius:10px;color:#52626f;font-size:15px;text-align:center}
 .upsubmit{display:block;width:100%;margin:12px 0 0;padding:16px;font-size:19px;font-weight:700;font-family:inherit}
+#upForm h3{font-size:20px}
+#upForm .upfile{font-size:20px}
+#upForm .updateline{font-size:20px;line-height:1.5}
+#upForm .msg{font-size:20px;line-height:1.5}
+#upForm #uTodayLabel{font-size:20px}
+#upForm #uToday{width:24px;height:24px;flex:none}
+#upForm #uDateWrap label{font-size:20px}
+#upForm #uDate{font-size:20px;padding:12px}
+#upForm .uppreview .noprev{font-size:20px}
 .msg{margin-top:10px;padding:9px 11px;border-radius:7px;font-size:14px;display:none;line-height:1.55}
 .msg.err{display:block;background:#fdecec;border:1px solid #e5a3a3;color:#7c1d1d}
 .msg.ok{display:block;background:#e7f5ec;border:1px solid #9fd3b2;color:#14532d}
@@ -193,7 +202,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </head>
 <body>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 00:34）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 00:41）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -201,7 +210,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 00:34）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 00:41）</h1>
 <div class="sub">線上版：資料存在雲端（Supabase），手機與桌機即時同步；機關／巡查登入使用，廠商用專屬連結免登入、只看得到指派給自己類別的缺失。</div>
 <div class="bar">
 <span id="userLabel"></span>
@@ -862,7 +871,7 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
   <input type="file" id="uPhoto" accept="image/jpeg,image/*" style="display:none" onchange="onUploadPhotoChange(this)">
   <div class="upfile" id="uPhotoName">尚未選擇照片</div>
   <div class="uppreview" id="uPhotoPreview"></div>
-  <div class="kv" style="margin-top:6px;color:#c00;font-weight:700">改善日期自動讀取照片拍攝日期，不用另外填。</div>
+  <div class="kv updateline" style="margin-top:6px;color:#c00;font-weight:700">改善日期自動讀取照片拍攝日期，不用另外填。</div>
   <div id="uDateAsk" style="margin-top:8px;display:none">
    <div class="msg warn" style="display:block">這張照片不是原檔、沒有拍攝座標，無法驗證拍攝地點。送出後會標示「非原檔・無座標未驗證」，由機關確認時判斷；能提供原檔請改傳原檔。</div>
    <label id="uTodayLabel" style="display:flex;gap:8px;align-items:center;font-weight:600;margin-top:8px"><input type="checkbox" id="uToday" checked onchange="toggleImproveDateInput()" style="width:auto">改善日期是否為上傳日當天（是）</label>
