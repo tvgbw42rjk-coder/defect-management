@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/25 09:16）</title>
+<title>缺失改善管理（線上版 2026/12/25 09:26）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -244,7 +244,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 09:16）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 09:26）</h1>
 <div class="sub2">輸入電子郵件與密碼，按「用密碼登入」；還沒設定密碼的，先按「寄登入連結」用信箱連結登入，進去後按上方「設定密碼」。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -259,7 +259,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 09:16）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 09:26）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -494,6 +494,13 @@ async function uploadToBucket(path,body,contentType){
  const urls=await signedUrlMap([path]);
  return urls[path]||"";
 }
+async function shrinkForUpload(file){try{
+ const dims=await new Promise((res,rej)=>{const img=new Image(),url=URL.createObjectURL(file);
+  img.onload=()=>{URL.revokeObjectURL(url);res([img.width,img.height]);};
+  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("照片讀取失敗"));};img.src=url;});
+ if(Math.max(dims[0],dims[1])<=1600)return file;
+ return await downscaleBlob(file,1600,0.85);
+}catch(e){return file;}}
 function downscaleBlob(file,maxDim,quality){return new Promise((res,rej)=>{
  const img=new Image(),url=URL.createObjectURL(file);
  img.onload=()=>{const sc=Math.min(1,maxDim/Math.max(img.width,img.height));
@@ -1233,14 +1240,15 @@ async function submitUpload(id){if(uploadInProgress)return;
  let photo;
  setUploading();
  try{
+  const uploadFile=await shrinkForUpload(file);
   if(vendorToken){
    const up=await vendorApi("upload_url",{defect_id:id,hash});
    const {error}=await sb.storage.from(PHOTO_BUCKET)
-    .uploadToSignedUrl(up.path,up.upload_token,file);
+    .uploadToSignedUrl(up.path,up.upload_token,uploadFile);
    if(error)throw error;
-   photo=URL.createObjectURL(file);
+   photo=URL.createObjectURL(uploadFile);
   }else{
-   photo=await uploadToBucket(photoPath,file,file.type||"image/jpeg");
+   photo=await uploadToBucket(photoPath,uploadFile,uploadFile.type||"image/jpeg");
   }
  }catch(e){restoreBtn();return fail("照片上傳雲端失敗："+e.message+"，請檢查網路後重試。");}
  s.submission={photo,photoPath,improveDate,note,distance,
