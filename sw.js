@@ -2,7 +2,7 @@
 // 策略：network-first（先抓最新版，避免用到舊版），網路失敗才用快取。
 // 只處理同源 GET；Supabase API／照片／地圖圖磚等跨源請求不攔截。
 "use strict";
-const CACHE = "defect-management-v1";
+const CACHE = "defect-management-v2";
 const PRECACHE = ["./", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -39,5 +39,40 @@ self.addEventListener("fetch", (e) => {
         caches.match(req, { ignoreSearch: req.mode === "navigate" })
           .then((hit) => hit || caches.match("./", { ignoreSearch: true }))
       )
+  );
+});
+
+// ===== Web Push：廠商上傳改善成果通知 =====
+self.addEventListener("push", (e) => {
+  let data = {};
+  try { data = e.data ? e.data.json() : {}; } catch (err) {
+    data = { body: e.data ? e.data.text() : "" };
+  }
+  const title = data.title || "廠商已上傳改善成果";
+  const options = {
+    body: data.body || "有新的改善後照片待確認，請開啟平台查看。",
+    icon: "./icon-192.png",
+    badge: "./icon-192.png",
+    tag: "defect-improvement",
+    renotify: true,
+    data: { url: data.url || "./?admin=1" },
+  };
+  e.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const target = new URL((e.notification.data && e.notification.data.url) || "./?admin=1",
+    self.registration.scope).href;
+  e.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (client.url.startsWith(self.registration.scope) && "focus" in client) {
+          if ("navigate" in client) client.navigate(target).catch(() => {});
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(target);
+    })
   );
 });
