@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/25 08:32）</title>
+<title>缺失改善管理（線上版 2026/12/25 08:40）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -210,6 +210,9 @@ a.nav{color:#0b5cad;font-weight:700}
 .loginCard .sub2{font-size:13px;color:#52626f;margin-bottom:14px;line-height:1.55}
 .loginCard input{width:100%;padding:11px;font-size:16px;border:1px solid #b9c6d2;border-radius:7px;margin:4px 0 10px;font-family:inherit}
 .loginCard button{width:100%;padding:12px;font-size:16px;font-weight:700;border:0;border-radius:8px;background:#14406b;color:#fff;cursor:pointer}
+.loginCard .pasteBox{margin-top:18px;padding-top:14px;border-top:1px solid #d7e0e8}
+.loginCard .pasteBox .sub2{margin-bottom:8px}
+.loginCard .pasteBox button{background:#f07d00}
 body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display:none}
 #userLabel{font-size:14px;font-weight:700}
 
@@ -241,15 +244,20 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 08:32）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 08:40）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
 <div class="msg" id="loginMsg"></div>
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
-</form></div></div>
+</form>
+<div class="pasteBox">
+<div class="sub2"><b>桌面捷徑登入：</b>長按信件裡的登入連結→拷貝→貼到下面</div>
+<input type="text" id="pasteLinkInput" placeholder="貼上登入連結" autocomplete="off">
+<button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
+</div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 08:32）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 08:40）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -2045,6 +2053,27 @@ async function enterApp(user){
   const {error}=await sb.auth.signInWithOtp({email,options:{shouldCreateUser:false,emailRedirectTo:location.href.split("#")[0]}});
   if(error){msg.className="msg err";msg.textContent="寄送失敗："+error.message;return;}
   msg.className="msg ok";msg.textContent="登入連結已寄到信箱，點信裡的連結就會登入（連結只能用一次）。";
+ });
+ document.getElementById("pasteLinkBtn").addEventListener("click",async()=>{
+  const raw=document.getElementById("pasteLinkInput").value.trim();
+  const fail=t=>{msg.className="msg err";msg.textContent=t;};
+  if(!raw)return fail("請先貼上信件裡的登入連結。");
+  let url;try{url=new URL(raw);}catch(e){return fail("貼上的內容不是完整連結，請長按信件裡的登入連結→拷貝，再貼上。");}
+  const hp=new URLSearchParams(url.hash.replace(/^#/,""));
+  if(hp.get("error_description"))return fail("登入連結失效："+hp.get("error_description")+" 請重新寄一次。");
+  const at=hp.get("access_token"),rt=hp.get("refresh_token");
+  if(at&&rt){
+   msg.className="msg";msg.textContent="登入中…";
+   const {data,error}=await sb.auth.setSession({access_token:at,refresh_token:rt});
+   if(error||!data.session)return fail("登入連結無效或已過期，請重新寄一次，再長按新信的連結拷貝貼上。"+(error?"（"+error.message+"）":""));
+   msg.className="msg ok";msg.textContent="登入成功，載入中…";
+   tryEnter(data.session.user);return;
+  }
+  if(/\/auth\/v1\/verify/.test(url.pathname)||url.searchParams.get("token")||url.searchParams.get("token_hash")){
+   msg.className="msg";msg.textContent="登入中…";
+   location.href=url.href;return;
+  }
+  fail("這個連結裡沒有登入資訊，請確認貼上的是信件裡完整的登入連結。");
  });
  const hashParams=new URLSearchParams(location.hash.replace(/^#/,""));
  if(hashParams.get("error_description")){msg.className="msg err";
