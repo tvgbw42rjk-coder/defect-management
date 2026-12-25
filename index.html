@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/25 10:51）</title>
+<title>缺失改善管理（線上版 2026/12/25 11:00）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -247,7 +247,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 10:51）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 11:00）</h1>
 <div class="sub2">輸入電子郵件與密碼，按「用密碼登入」；還沒設定密碼的，先按「寄登入連結」用信箱連結登入，進去後按上方「設定密碼」。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -262,7 +262,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 10:51）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 11:00）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -294,7 +294,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <select id="fType"><option value="">全部邊坡型態</option><option value="路塹">路塹</option><option value="路堤">路堤</option></select>
 <select id="fVendor"><option value="">全部指派</option><option value="一般維護">一般維護</option><option value="排水改善">排水改善</option><option value="路容改善">路容改善</option><option value="none">未指派</option></select>
 <select id="fSort"><option value="slope">依邊坡序排序</option><option value="deadline">依改善期限排序</option><option value="route">依會勘路線座標里程排序</option></select>
-<input id="fText" type="search" placeholder="搜尋：序、邊坡、里程、備註…">
+<input id="fText" type="search" placeholder="搜尋：16邊坡序、106.7里程、備註…">
 </div>
 <div id="list"></div>
 </section>
@@ -923,7 +923,13 @@ function filtered(catOverride,statusOverride){
    if(fg==="priority"&&!sp.priority)return false;
    if((fg==="C"||fg==="D")&&sp.grade!==fg)return false;
    if(fty&&sp.type!==fty)return false;}
-  if(ft&&!(d.seq+" "+d.slope+" "+d.remark+" "+d.category).includes(ft))return false;
+  if(ft){const sp2=slopeOf(d),cl=centrelineOf(d);
+   const mSeq=ft.match(/^(?:邊坡序)?\s*(\d{1,3})$/);
+   const mMil=ft.match(/^(\d{2,3})\.(\d{1,3})k?$/i);
+   if(mMil){if(!cl||Math.abs(cl.meters-parseFloat(mMil[1]+"."+mMil[2])*1000)>100)return false;}
+   else if(mSeq){if(!sp2||sp2.seq!==parseInt(mSeq[1],10))return false;}
+   else{const hay=(d.slope+" "+d.remark+" "+d.category+" "+(cl?cl.mileageStr+" "+Math.floor(cl.meters/1000)+"K":"")).toLowerCase();
+    if(!hay.includes(ft.toLowerCase()))return false;}}
   return true;});
  if(sort==="slope"||sort==="id")arr.sort((a,b)=>{const sa=slopeOf(a),sb=slopeOf(b);
   if(!sa&&!sb)return a.id-b.id;if(!sa)return 1;if(!sb)return -1;
