@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/25 09:26）</title>
+<title>缺失改善管理（線上版 2026/12/25 10:00）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -244,7 +244,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 09:26）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 10:00）</h1>
 <div class="sub2">輸入電子郵件與密碼，按「用密碼登入」；還沒設定密碼的，先按「寄登入連結」用信箱連結登入，進去後按上方「設定密碼」。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -259,7 +259,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 09:26）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 10:00）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -269,7 +269,6 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button id="logoutBtn" type="button">登出</button>
 <button id="shortcutHeaderBtn" type="button" class="shortcutBtn">加入桌面捷徑</button>
 <button id="photoReportBtn" type="button" style="background:#f07d00;color:#fff;font-weight:700;border-color:#f07d00">報表下載（照片比對）</button>
-<select id="reportPhotoMode" title="Excel 照片品質"><option value="thumb">照片縮圖（小檔案）</option><option value="hq">照片高畫質（1600px）</option></select>
 <button id="reportBtn" type="button">匯出報表（Excel）</button>
 <button id="exportBtn" type="button">匯出 CSV 清單</button>
 </div>
@@ -1730,7 +1729,7 @@ async function fetchReportPhoto(url,maxDim,quality){maxDim=maxDim||360;quality=q
  if(bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4E&&bytes[3]===0x47)return {bytes,ext:"png"};
  throw new Error("照片格式不支援");
 }
-async function buildReportXlsx(mode){const hq=mode==="hq";const photoMaxDim=hq?1600:360,photoQuality=hq?0.85:0.8;
+async function buildReportXlsx(){const photoMaxDim=1600,photoQuality=0.85; // 固定高畫質：1600px＋拍攝參數欄
  const rows=filtered();
  const escX=v=>String(v==null?"":v).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,"")
   .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
@@ -1748,9 +1747,9 @@ async function buildReportXlsx(mode){const hq=mode==="hq";const photoMaxDim=hq?1
  const summary1="狀態統計："+["已指派未改善","已完成","待確認","退回重改"].map(st=>`${st} ${stCount(st)} 處`).join("　｜　");
  const summary2="指派統計："+VENDORS.concat(["未指派"]).filter(v=>vdCount(v)>0).map(v=>`${v} ${vdCount(v)} 處`).join("　｜　");
  const head=["邊坡序","邊坡範圍","座標精確里程","邊坡分級／型態","缺失說明（照片備註）","巡查日期","建議改善方式","指派改善","改善期限","狀態","改善日期","照片驗證"]
-  .concat(hq?["改善後拍攝時間","改善後拍攝座標","距缺失點（公尺）"]:[]).concat(["改善前照片","改善後照片"]);
- const widths=[8,38,22,22,30,11,30,11,11,14,11,24].concat(hq?[20,24,14]:[]).concat([22,22]);
- const photoCol=hq?15:12;
+  .concat(["改善後拍攝時間","改善後拍攝座標","距缺失點（公尺）"]).concat(["改善前照片","改善後照片"]);
+ const widths=[8,38,22,22,30,11,30,11,11,14,11,24].concat([20,24,14]).concat([22,22]);
+ const photoCol=15;
  const NC=head.length,lastCol=colName(NC-1),lastRow=5+rows.length;
  const statusStyle={"待會勘":ST.stWait,"已指派未改善":ST.stAssigned,"待確認":ST.stReview,"已完成":ST.stDone,"退回重改":ST.stReturn};
  // 改善前／後照片：下載縮圖後嵌入 xlsx；單張失敗不擋整份報表
@@ -1778,10 +1777,10 @@ async function buildReportXlsx(mode){const hq=mode==="hq";const photoMaxDim=hq?1
   const vals=[sp?sp.seq:"",displaySlope(d),cl?`${cl.route} ${cl.dirText} ${cl.mileageStr}`:"",grade,
    d.remark||"",fmtGreg(d.patrol_date),m.method||"",s.vendor||"未指派",
    fmtGreg(s.deadline),s.status,fmtGreg(sub.improveDate),subVerifyText(sub)]
-   .concat(hq?paramVals:[]).concat([photoCellText(i,photoCol),photoCellText(i,photoCol+1)]);
+   .concat(paramVals).concat([photoCellText(i,photoCol),photoCellText(i,photoCol+1)]);
   const cSt=alt?ST.cAlt:ST.c,lSt=alt?ST.lAlt:ST.l;
   const styles=[cSt,lSt,cSt,cSt,lSt,cSt,lSt,cSt,cSt,
-   statusStyle[s.status]||cSt,cSt,cSt].concat(hq?[cSt,cSt,cSt]:[]).concat([cSt,cSt]);
+   statusStyle[s.status]||cSt,cSt,cSt].concat([cSt,cSt,cSt]).concat([cSt,cSt]);
   return `<row r="${r}" ht="82.5" customHeight="1">`+vals.map((v,c)=>cell(r,c,v,styles[c])).join("")+`</row>`;}).join("\n");
  const mergedRow=(r,h,v,style)=>`<row r="${r}" ht="${h}" customHeight="1">${cell(r,0,v,style)}`+
   Array.from({length:NC-1},(_,c)=>cell(r,c+1,"",style)).join("")+`</row>`;
@@ -2017,12 +2016,11 @@ function initFilters(){
   await sb.auth.signOut();location.reload();});
  document.getElementById("reportBtn").addEventListener("click",async()=>{
   const btn=document.getElementById("reportBtn"),oldText=btn.textContent;
-  const mode=document.getElementById("reportPhotoMode").value;
   btn.disabled=true;btn.textContent="產生報表中（下載照片）…";
   try{
-   const blob=new Blob([await buildReportXlsx(mode)],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+   const blob=new Blob([await buildReportXlsx()],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
    const a=document.createElement("a");a.href=URL.createObjectURL(blob);
-   a.download="邊坡巡查缺失改善情形表_"+todayStr().replace(/-/g,"")+(mode==="hq"?"_高畫質":"")+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+   a.download="邊坡巡查缺失改善情形表_"+todayStr().replace(/-/g,"")+"_高畫質"+".xlsx";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   }catch(e){alert("報表產生失敗："+(e&&e.message?e.message:e));}
   finally{btn.disabled=false;btn.textContent=oldText;}});
  document.getElementById("exportBtn").addEventListener("click",()=>{
@@ -2072,7 +2070,6 @@ async function revokeVendorLink(cat){
 }
 function applyExportVisibility(){
  const hide=VENDORS.includes(role)?"none":"";
- document.getElementById("reportPhotoMode").style.display=hide;
  document.getElementById("reportBtn").style.display=hide;
  document.getElementById("exportBtn").style.display=hide;
 }
