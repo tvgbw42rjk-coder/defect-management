@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/25 10:25）</title>
+<title>缺失改善管理（線上版 2026/12/25 10:51）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -247,7 +247,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 10:25）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 10:51）</h1>
 <div class="sub2">輸入電子郵件與密碼，按「用密碼登入」；還沒設定密碼的，先按「寄登入連結」用信箱連結登入，進去後按上方「設定密碼」。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -262,11 +262,12 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 10:25）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 10:51）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
 <button id="vendorLinksBtn" type="button" style="display:none">🔗 廠商連結</button>
+<button id="batchRenameBtn" type="button" style="display:none">批次改名</button>
 <button id="setPasswordBtn" type="button" style="display:none">設定密碼</button>
 <button id="pushBtn" type="button" style="display:none">開啟推播通知</button>
 <select id="previewSelect" style="display:none"><option value="">廠商測試</option><option>一般維護</option><option>排水改善</option><option>路容改善</option></select>
@@ -281,12 +282,14 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </header>
 <div id="previewBanner" style="display:none;background:#f2c200;color:#3a2e00;padding:8px 14px;font-weight:700"><span id="previewLabel"></span>　<button id="exitPreviewBtn" type="button">回管理端</button></div>
+<div id="backupBanner" style="display:none;background:#fff3cd;color:#664d03;padding:10px 14px;font-weight:700">提醒：超過 30 天未匯出備份，請匯出 Excel／CSV 存檔。 <button type="button" id="backupExportBtn">開啟報表匯出</button></div>
 <main>
 <section id="side">
 <div class="catbar" id="catbar"></div>
 <div class="filters">
 <select id="fStatus"><option value="">全部狀態</option></select>
-<select id="fCat"><option value="">全部類別</option></select>
+<select id="fYear"><option value="">全部年度</option></select>
+<select id="fCat"><option value="">全部批次</option></select>
 <select id="fGrade"><option value="">全部邊坡分級</option><option value="C">C級邊坡</option><option value="D">D級邊坡</option><option value="priority">優先關注</option></select>
 <select id="fType"><option value="">全部邊坡型態</option><option value="路塹">路塹</option><option value="路堤">路堤</option></select>
 <select id="fVendor"><option value="">全部指派</option><option value="一般維護">一般維護</option><option value="排水改善">排水改善</option><option value="路容改善">路容改善</option><option value="none">未指派</option></select>
@@ -376,6 +379,28 @@ const STATUSES=["待會勘","已指派未改善","待確認","已完成","退回
 const COLORS={"待會勘":"#8a97a3","已指派未改善":"#2470c2","待確認":"#e3b505","已完成":"#1e9e57","退回重改":"#e8760c"};
 let role="admin", selectedId=null;
 const CATS=["薔琵颱風後特巡","巴威颱風後特巡","定期巡查"];
+let yearFilterInit=false;
+function yearList(){return [...new Set(SEED.map(d=>d.year!=null?Number(d.year):115))].sort((a,b)=>b-a);}
+function batchList(){const fy=document.getElementById("fYear")?document.getElementById("fYear").value:"";
+ return [...new Set(SEED.filter(d=>!fy||String(d.year!=null?d.year:115)===fy).map(d=>d.category).filter(Boolean))];}
+function refreshYearBatchFilters(forceYear){
+ const fy=document.getElementById("fYear"),fc=document.getElementById("fCat");if(!fy||!fc)return;
+ const years=yearList();let curY=forceYear!=null?String(forceYear):fy.value;
+ if(!yearFilterInit){yearFilterInit=true;
+  if(role==="admin"&&years.length)curY=String(years[0]);}
+ fy.innerHTML='<option value="">全部年度</option>'+years.map(y=>`<option value="${y}">${y}年度</option>`).join("");
+ fy.value=years.map(String).includes(curY)?curY:"";
+ const batches=batchList(),curC=fc.value;
+ fc.innerHTML='<option value="">全部批次</option>'+batches.map(c=>`<option>${esc(c)}</option>`).join("");
+ fc.value=batches.includes(curC)?curC:"";
+}
+function checkBackupReminder(){
+ const b=document.getElementById("backupBanner");if(!b)return;
+ if(role!=="admin"||previewVendor){b.style.display="none";return;}
+ let last=0;try{last=Number(localStorage.getItem("defectLastExportAt")||0);}catch(e){}
+ b.style.display=(!last||Date.now()-last>30*24*3600*1000)?"block":"none";
+}
+function markExported(){try{localStorage.setItem("defectLastExportAt",String(Date.now()));}catch(e){}checkBackupReminder();}
 const VENDORS=["一般維護","排水改善","路容改善"];
 // 建議改善方式常用清單：只留 Max 自己加入的（localStorage，可刪），不放內建態樣
 const COMMON_KEY="defectTrialCommonMethods";
@@ -454,7 +479,7 @@ async function loadDefects(){
  }
  SEED=[];state={};
  data.forEach(r=>{
-  SEED.push({id:r.id,seq:r.seq,category:r.category,slope:r.slope,
+  SEED.push({id:r.id,seq:r.seq,year:r.year!=null?Number(r.year):115,category:r.category,slope:r.slope,
    patrol_date:r.patrol_date||"",excel_cell:r.excel_cell||"",remark:r.remark||"",
    lat:r.lat,lng:r.lng,verify:r.verify||"",note:r.note||"",
    photo:urls[r.before_photo_path]||"",thumb:urls[r.before_photo_path]||""});
@@ -482,7 +507,8 @@ async function persistDefect(id){
    history:s.history});
   return;
  }
- const payload={status:s.status,vendor:s.vendor||null,deadline:s.deadline||null,
+ const d0=SEED.find(x=>x.id===id)||{};
+ const payload={remark:d0.remark||"",year:d0.year!=null?d0.year:115,category:d0.category||"",status:s.status,vendor:s.vendor||null,deadline:s.deadline||null,
   assigned_at:s.assigned_at||null,meeting_date:m.date||null,
   meeting_method:m.method||null,meeting_photo_path:m.photoPath||null,
   after_photo_path:sub.photoPath||null,after_improve_date:sub.improveDate||null,
@@ -742,11 +768,11 @@ function msSelect(idx,fly){
 function msPrev(){msSelect(msIdx-1,true);}
 function msNext(){msSelect(msIdx+1,true);}
 function renderMapScreen(fit){
- const counts={};[""].concat(CATS).forEach(c=>{counts[c]=filtered(c).length;});
- document.getElementById("msCats").innerHTML=[""].concat(CATS).map(c=>
+ const cats=batchList();const counts={};[""].concat(cats).forEach(c=>{counts[c]=filtered(c).length;});
+ document.getElementById("msCats").innerHTML=[""].concat(cats).map(c=>
   `<button type="button" class="catbtn${msCat===c?" on":""}" onclick="setMsCat('${c}')">${c||"全部類別"} ${counts[c]}</button>`).join("");
  document.getElementById("msInfo").textContent=msList.length?
-  `圖台顯示${msCat||"全部類別"}共 ${msList.length} 處（依目前狀態／廠商／搜尋篩選與身分），顏色為狀態；用上一筆／下一筆切換，或點地圖點位。`
+  `圖台顯示${msCat||"全部批次"}共 ${msList.length} 處（依目前狀態／廠商／搜尋篩選與身分），顏色為狀態；用上一筆／下一筆切換，或點地圖點位。`
   :"目前篩選下沒有點位。";
  renderMapMarkers();renderMsCard();
  setTimeout(()=>{if(!msMap)return;msMap.invalidateSize();
@@ -856,7 +882,7 @@ function renderMsCard(){
  const d=msList[msIdx],s=state[d.id],m=s.meeting||{};
  el.innerHTML=`<img src="${d.thumb||d.photo}" alt="缺失照片" decoding="async" onerror="thumbFallback(this,${d.id})">
  <div id="msCardInfo"><div class="t">${esc(slopeSeqLabel(d))}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
- <div class="m">${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br><b>邊坡範圍</b> ${esc(displaySlope(d))}<br>${slopeLines(d)}${coordNavHtml(d)}<br><b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}
+ <div class="m">${esc(d.year!=null?d.year:115)}年度｜${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br><b>邊坡範圍</b> ${esc(displaySlope(d))}<br>${slopeLines(d)}${coordNavHtml(d)}<br><b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}
  ${s.vendor?`<br>指派 ${esc(s.vendor)}`:""}${s.deadline?`｜期限 ${esc(fmtGreg(s.deadline))}`:""}
  ${m.method?`<br><b>建議改善方式</b> ${esc(m.method)}`:""}</div></div>
  <div class="msnav">
@@ -882,12 +908,14 @@ function routeSortKey(d){
 }
 function filtered(catOverride,statusOverride){
  const fs=statusOverride!==undefined?statusOverride:document.getElementById("fStatus").value,
-       fc=catOverride!==undefined?catOverride:document.getElementById("fCat").value,
+       fc=catOverride!==undefined?catOverride:(VENDORS.includes(role)?"":document.getElementById("fCat").value),
+       fy=VENDORS.includes(role)?"":document.getElementById("fYear").value,
        fv=VENDORS.includes(role)?"":document.getElementById("fVendor").value,ft=document.getElementById("fText").value.trim(),
        fg=document.getElementById("fGrade").value,fty=document.getElementById("fType").value,
        sort=document.getElementById("fSort").value;
  let arr=SEED.filter(visible).filter(d=>{const s=state[d.id];
   if(fs&&s.status!==fs)return false;
+  if(fy&&String(d.year!=null?d.year:115)!==fy)return false;
   if(fc&&d.category!==fc)return false;
   if(fv==="none"&&s.vendor)return false;
   if(VENDORS.includes(fv)&&s.vendor!==fv)return false;
@@ -922,7 +950,7 @@ function renderList(){
   return `<div class="item${d.id===selectedId?" sel":""}" onclick="pick(${d.id})">
    <span class="thumbwrap" title="點照片看圖台" onclick="event.stopPropagation();openMapFromPhoto(${d.id})"><img class="thumb" src="${d.thumb||d.photo}" alt="缺失照片" loading="lazy" decoding="async" onerror="thumbFallback(this,${d.id})"><span class="hint">🗺 圖台</span></span>
    <div><div class="t">${esc(slopeSeqLabel(d))}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
-   <div class="m">${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br><b>邊坡範圍</b> ${esc(displaySlope(d))}<br>${slopeLines(d)}${coordNavHtml(d,true)}<br><b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}${s.vendor?`<br>指派 ${esc(s.vendor)}`:""}${s.deadline?`｜期限 ${esc(fmtGreg(s.deadline))}${od?"（已逾期）":""}`:""}</div></div></div>`;}).join("")
+   <div class="m">${esc(d.year!=null?d.year:115)}年度｜${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br><b>邊坡範圍</b> ${esc(displaySlope(d))}<br>${slopeLines(d)}${coordNavHtml(d,true)}<br><b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}${s.vendor?`<br>指派 ${esc(s.vendor)}`:""}${s.deadline?`｜期限 ${esc(fmtGreg(s.deadline))}${od?"（已逾期）":""}`:""}</div></div></div>`;}).join("")
   :`<div class="item">目前身分看不到符合條件的缺失。${VENDORS.includes(role)?"（"+role+"只看得到機關指派給自己的，尚未指派時清單是空的）":""}</div>`;
 }
 function pick(id){openDetail(id);}
@@ -930,6 +958,7 @@ function renderAll(){
  const fvEl=document.getElementById("fVendor");
  if(VENDORS.includes(role)){fvEl.value="";fvEl.style.display="none";}
  else fvEl.style.display="";
+ ["fYear","fCat"].forEach(i=>{document.getElementById(i).style.display=VENDORS.includes(role)?"none":"";});
  renderCatbar();renderList();
  if(document.getElementById("mapScreen").classList.contains("open")&&msMap){
   const cur=msIdx>=0&&msList[msIdx]?msList[msIdx].id:null;
@@ -1006,7 +1035,7 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
    :`<button type="button" class="donebtn" id="directCompleteBtn" onclick="toggleDirectComplete(${d.id})">直接歸類已完成</button>`}</div>
  <div class="msg" id="dispatchMsg"></div></div>`:""}
  ${uploadHtml}
- <div class="kv"><b>類別</b> ${esc(d.category)}　<b>巡查日期</b> ${esc(fmtGreg(d.patrol_date))}<br>
+ <div class="kv"><b>年度／批次</b> ${esc(d.year!=null?d.year:115)}年度｜${esc(d.category)}　<b>巡查日期</b> ${esc(fmtGreg(d.patrol_date))}<br>
  <b>邊坡範圍</b> ${esc(displaySlope(d))}<br>
  ${slopeLines(d)}${coordNavHtml(d)}<br>
  <b>座標精確里程</b> ${esc(centrelineText(d))}<br>
@@ -1017,6 +1046,7 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
  ${sub?`<figure><img src="${sub.photo}" alt="改善後照片"><figcaption>改善後｜改善日期 ${esc(fmtGreg(sub.improveDate))}｜${subVerifyHtml(sub)}</figcaption></figure>`:""}
  ${m.photo?`<figure><img src="${m.photo}" alt="會勘照片"><figcaption>會勘照片</figcaption></figure>`:""}</div>`;
  if(s.meeting&&!VENDORS.includes(role))h+=`<div class="kv"><b>建議改善方式</b> ${esc(m.method||"（未填）")}</div>`;
+ if(role==="admin"&&!canDispatch)h+=`<div class="kv"><label>照片備註（機關可修改）</label><input type="text" id="mRemarkOnly" value="${esc(d.remark||"")}"><button class="btn" type="button" onclick="saveRemarkOnly(${d.id})">存檔備註</button></div>`;
  if(s.returnReason&&s.status==="退回重改")h+=`<div class="msg warn" style="display:block">退回原因：${esc(s.returnReason)}，請重新改善後再上傳。</div>`;
  if(sub)h+=`<div class="kv"><b>改善日期</b> ${esc(fmtGreg(sub.improveDate))}　<b>照片拍攝時間</b> ${esc(sub.captureTime?fmtDT(sub.captureTime):"（無）")}<br>
   <b>照片驗證</b> ${subVerifyHtml(sub)}　<b>改善說明</b> ${esc(sub.note||"")}
@@ -1024,6 +1054,7 @@ function openDetail(id){selectedId=id;renderList();const d=SEED.find(x=>x.id===i
  // admin meeting form
  if(canDispatch){
   h+=`<form id="meetForm">
+  <label>照片備註（機關可修改）</label><input type="text" id="mRemark" value="${esc(d.remark||"")}">
   <label>會勘日期（可不填，輸入民國年月日自動轉西元）</label><input type="text" id="mDate" onblur="normalizeDateField(this)" inputmode="numeric" autocomplete="off" placeholder="例：116.5.1" value="${esc(m.date?fmtGreg(m.date):"")}">
   <label>建議改善方式（可不填）</label>
   <div class="commonmethods" id="commonMethods"></div>
@@ -1059,6 +1090,11 @@ function downscale(file,maxDim){return new Promise((res,rej)=>{
   res(c.toDataURL("image/jpeg",0.82));};
  img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("照片讀取失敗"));};
  img.src=url;});}
+async function saveRemarkOnly(id){const d=SEED.find(x=>x.id===id);if(!d)return;
+ const el=document.getElementById("mRemarkOnly");if(!el)return;
+ d.remark=el.value.trim();logHist(state[id],"機關修改照片備註："+d.remark);
+ try{await persistDefect(id);}catch(e){alert("備註存檔失敗："+e.message);await loadDefects().catch(()=>{});}
+ renderAll();openDetail(id);}
 // 存檔及指派／自動存檔共用。回傳 true=可離開本筆，false=日期等錯誤擋下。
 // opts.reopen=false 時存完不重開詳情（上一筆／下一筆／關閉自動存檔用）。
 // 內容沒變就不寫歷程、不重存，避免連按上一筆／下一筆洗版歷程。
@@ -1068,7 +1104,10 @@ async function saveMeeting(id,opts){const s=state[id];
  const showErr=(t,focusId)=>{["meetMsg","dispatchMsg"].forEach(i=>{const el=document.getElementById(i);
    if(el){el.className="msg err";el.textContent=t;}});
   const fe=focusId&&document.getElementById(focusId);if(fe)fe.focus();return false;};
- const method=document.getElementById("mMethod").value.trim(); // 建議改善方式可不填
+ const method=document.getElementById("mMethod").value.trim();
+ const d=SEED.find(x=>x.id===id);
+ const remarkEl=document.getElementById("mRemark");
+ const newRemark=remarkEl?remarkEl.value.trim():(d?d.remark:""); // 建議改善方式可不填
  const pd=parseDateInput(document.getElementById("mDate").value); // 會勘日期可不填，民國輸入
  if(pd.error)return showErr("會勘日期："+pd.error,"mDate");
  const pl=parseDateInput(document.getElementById("mDeadline").value); // 改善期限可不填，民國輸入
@@ -1082,11 +1121,13 @@ async function saveMeeting(id,opts){const s=state[id];
  const vendor=document.getElementById("mVendor").value;
  const old=s.meeting||{};
  const changed=vendor!==(s.vendor||"")||pl.iso!==(s.deadline||"")||
-  pd.iso!==(old.date||"")||method!==(old.method||"")||photoPath!==(old.photoPath||"");
+  pd.iso!==(old.date||"")||method!==(old.method||"")||photoPath!==(old.photoPath||"")||
+  (d&&newRemark!==d.remark);
  if(!changed){ // 沒改東西：不寫歷程，導覽照常；手動按存檔給個提示
   if(reopen)["meetMsg","dispatchMsg"].forEach(i=>{const el=document.getElementById(i);
    if(el){el.className="msg ok";el.textContent="內容未變更，已是存檔狀態。";}});
   return true;}
+ if(d)d.remark=newRemark;
  const hasMeeting=!!(pd.iso||method||photo);
  s.meeting={date:pd.iso,method,photo,photoPath};
  if(vendor&&vendor!==s.vendor)s.assigned_at=new Date().toISOString();
@@ -1611,10 +1652,11 @@ function renderImportPreview(){
   <td class="impFlags">${r.flags.map(esc).join("<br>")}</td></tr>`;
  }).join("");
  box.innerHTML=`
- <label>匯入類別</label>
+ <label>年度（民國年）／批次名稱</label>
  <div class="impCatRow">
+  <input type="number" id="impYear" value="${new Date().getFullYear()-1911}" inputmode="numeric" style="max-width:120px">
   <select class="inp" id="impCat"><option>定期巡查</option><option>特巡</option></select>
-  <input type="text" id="impCatCustom" placeholder="自訂類別名稱（填了以這個為準，例：薔琵颱風後特巡）">
+  <input type="text" id="impCatCustom" placeholder="批次名稱（填了以這個為準，例：116定巡）">
  </div>
  <div class="impTableWrap"><table class="impTable">
  <thead><tr><th>匯入</th><th>照片</th><th>序</th><th>邊坡／備註</th><th>紅字座標</th>
@@ -1649,6 +1691,8 @@ async function confirmImport(){
  const btn=document.getElementById("impConfirmBtn"),res=document.getElementById("impResult");
  const custom=document.getElementById("impCatCustom").value.trim();
  const category=custom||document.getElementById("impCat").value;
+ const impYear=parseInt(document.getElementById("impYear").value,10);
+ if(!impYear||impYear<100||impYear>200){res.className="msg err";res.textContent="年度不正確，請填民國年（例：116）。";return;}
  const inc=importRows.map((r,i)=>({r,i})).filter(x=>x.r.include);
  btn.disabled=true;
  const stamp=Date.now();let ok=0,okDone=0;const failed=[];
@@ -1662,7 +1706,7 @@ async function confirmImport(){
      {contentType:r.ext==="png"?"image/png":"image/jpeg",upsert:true});
    if(upErr)throw upErr;
    const {error}=await sb.from("defects").insert({
-    seq:r.seq,category,slope:r.slope,patrol_date:r.patrol_date||null,
+    seq:r.seq,year:impYear,category,slope:r.slope,patrol_date:r.patrol_date||null,
     excel_cell:r.excel_cell,remark:r.remark,lat:r.lat,lng:r.lng,
     before_photo_path:path,status:r.importStatus==="已完成"?"已完成":"待會勘",
     history:[{t:new Date().toISOString(),
@@ -1673,19 +1717,13 @@ async function confirmImport(){
   }catch(e){failed.push("序"+r.seq+"（"+r.excel_cell+"）："+e.message);}
  }
  impProgress(inc.length,inc.length,"匯入完成");
- await loadDefects();refreshCatFilter();renderAll();
+ await loadDefects();refreshYearBatchFilters(impYear);renderAll();
  res.className="msg "+(failed.length?"warn":"ok");
- res.innerHTML="成功匯入 "+ok+" 處（類別："+esc(category)+(okDone?"，其中 "+okDone+" 處直接歸類已完成":"")+"）。"
+ res.innerHTML="成功匯入 "+ok+" 處（"+impYear+"年度／批次："+esc(category)+(okDone?"，其中 "+okDone+" 處直接歸類已完成":"")+"）。"
   +(failed.length?"<br>失敗 "+failed.length+" 處：<br>"+failed.map(esc).join("<br>"):"");
  btn.disabled=false;
 }
-function refreshCatFilter(){
- const fc=document.getElementById("fCat");if(!fc)return;
- const cur=fc.value,have=new Set([...fc.options].map(o=>o.value));
- [...new Set(SEED.map(d=>d.category).filter(Boolean))].forEach(c=>{
-  if(!have.has(c))fc.insertAdjacentHTML("beforeend",`<option>${esc(c)}</option>`);});
- fc.value=cur;
-}
+function refreshCatFilter(){refreshYearBatchFilters();}
 
 // ---- 格式化報表（給長官看）：真 .xlsx（ZIP stored + inlineStr，無外部函式庫） ----
 // 舊 SpreadsheetML .xls 在手機/Google 預覽顯示格式未知，改產生標準 Office Open XML。
@@ -1936,7 +1974,7 @@ async function downloadReportHtml(){
    +clone.outerHTML+"</div></body></html>";
   const blob=new Blob([html],{type:"text/html;charset=utf-8"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
-  a.download="邊坡巡查缺失改善情形表_"+todayStr().replace(/-/g,"")+".html";
+  markExported();a.download="邊坡巡查缺失改善情形表_"+todayStr().replace(/-/g,"")+".html";
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),4000);
  }finally{btn.disabled=false;btn.textContent=oldText;}
@@ -1998,11 +2036,15 @@ function initFilters(){
  if(filtersReady)return;filtersReady=true;
  const fs=document.getElementById("fStatus"),fc=document.getElementById("fCat");
  ["已指派未改善","已完成","待確認"].forEach(st=>fs.insertAdjacentHTML("beforeend",`<option value="${st}">${st==="待確認"?"改善後待確認":st}</option>`));
- CATS.forEach(c=>fc.insertAdjacentHTML("beforeend",`<option>${c}</option>`));
+ refreshYearBatchFilters();checkBackupReminder();
  ["fVendor","fGrade","fType"].forEach(i=>document.getElementById(i).addEventListener("change",()=>{renderCatbar();renderList();}));
  document.getElementById("fSort").addEventListener("change",renderList);
  document.getElementById("fStatus").addEventListener("change",()=>{renderCatbar();renderList();});
+ document.getElementById("fYear").addEventListener("change",()=>{refreshYearBatchFilters();renderCatbar();renderList();});
  document.getElementById("fCat").addEventListener("change",()=>{renderCatbar();renderList();});
+ document.getElementById("batchRenameBtn").addEventListener("click",openBatchRename);
+ document.getElementById("backupExportBtn").addEventListener("click",()=>{
+  window.scrollTo(0,0);document.getElementById("reportMenu").classList.add("open");});
  document.getElementById("fText").addEventListener("input",()=>{renderCatbar();renderList();});
  document.getElementById("photoReportBtn").addEventListener("click",()=>{
   if(VENDORS.includes(role)){openPhotoReport();return;}
@@ -2040,17 +2082,17 @@ function initFilters(){
   }catch(e){alert("報表產生失敗："+(e&&e.message?e.message:e));}
   finally{btn.disabled=false;btn.textContent=oldText;}});
  document.getElementById("exportBtn").addEventListener("click",()=>{
-  const head=["編號","序","類別","邊坡範圍","巡查日期","備註","緯度","經度","座標精確里程路線","座標精確里程","距中心線公尺","邊坡序號","邊坡分級","優先關注","邊坡型態","狀態","指派改善","改善期限","建議改善方式","改善日期","照片距缺失點(公尺)","照片驗證","退回原因"];
+  const head=["編號","序","年度","批次","邊坡範圍","巡查日期","備註","緯度","經度","座標精確里程路線","座標精確里程","距中心線公尺","邊坡序號","邊坡分級","優先關注","邊坡型態","狀態","指派改善","改善期限","建議改善方式","改善日期","照片距缺失點(公尺)","照片驗證","退回原因"];
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
   const lines=[head.map(q).join(",")].concat(SEED.filter(visible).map(d=>{const s=state[d.id],m=s.meeting||{},sub=s.submission||{};
    const cl=centrelineOf(d),sp=slopeOf(d);
-   return [d.id,d.seq,d.category,displaySlope(d),fmtGreg(d.patrol_date),d.remark,d.lat,d.lng,
+   return [d.id,d.seq,d.year!=null?d.year:115,d.category,displaySlope(d),fmtGreg(d.patrol_date),d.remark,d.lat,d.lng,
     cl?cl.route+cl.dirText:"",cl?cl.mileageStr:"",cl?cl.distM:"",sp?sp.seq:"",sp?sp.grade+"級":"",sp?(sp.priority?"優先關注":""):"",sp?sp.type:"",s.status,s.vendor,fmtGreg(s.deadline),
     m.method||"",fmtGreg(sub.improveDate),
     sub.distance!=null?Math.round(sub.distance):"",subVerifyText(sub),s.returnReason].map(q).join(",");}));
   const blob=new Blob(["\ufeff"+lines.join("\r\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);
-  a.download="缺失改善清單.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);});
+  markExported();a.download="缺失改善清單.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);});
 }
 async function openVendorLinks(){
  const base=location.origin+location.pathname;
@@ -2084,9 +2126,35 @@ async function revokeVendorLink(cat){
  document.getElementById("vlink-"+cat).value="";
  msg.className="msg ok";msg.textContent="「"+cat+"」連結已停用。";
 }
+function openBatchRename(){
+ const combos=[...new Map(SEED.map(d=>[(d.year!=null?d.year:115)+"|"+d.category,d])).values()];
+ const h=`<button class="close" onclick="closeDetail(true)">✕</button><h2>批次改名</h2>
+ <div class="kv">選一個年度＋批次，改名後該批全部一起變；年度也可一起改。</div>
+ <label>目前批次</label><select id="brOld">${combos.map(d=>`<option value="${esc((d.year!=null?d.year:115)+"|"+d.category)}">${esc(d.year!=null?d.year:115)}年度｜${esc(d.category)}</option>`).join("")}</select>
+ <label>新批次名稱</label><input type="text" id="brNew" placeholder="例：116定巡">
+ <label>新年度（民國年，可不改）</label><input type="number" id="brYear" inputmode="numeric" placeholder="不填維持原年度">
+ <div class="msg" id="brMsg"></div>
+ <button class="btn green" type="button" onclick="applyBatchRename()">確認改名</button>`;
+ document.getElementById("card").innerHTML=h;
+ document.getElementById("modal").classList.add("open");}
+async function applyBatchRename(){
+ const msg=document.getElementById("brMsg");
+ const [oldYearStr,oldCat]=document.getElementById("brOld").value.split("|");
+ const oldYear=Number(oldYearStr);
+ const newCat=document.getElementById("brNew").value.trim();
+ const yv=document.getElementById("brYear").value.trim();
+ const newYear=yv?parseInt(yv,10):oldYear;
+ if(!newCat){msg.className="msg err";msg.textContent="請填新批次名稱。";return;}
+ if(!newYear||newYear<100||newYear>200){msg.className="msg err";msg.textContent="年度不正確。";return;}
+ const {error}=await sb.from("defects").update({category:newCat,year:newYear,updated_at:new Date().toISOString()})
+  .eq("category",oldCat).eq("year",oldYear);
+ if(error){msg.className="msg err";msg.textContent="改名失敗："+error.message;return;}
+ SEED.forEach(d=>{if(d.category===oldCat&&(d.year!=null?d.year:115)===oldYear){d.category=newCat;d.year=newYear;}});
+ refreshYearBatchFilters(newYear);renderAll();closeDetail(true);
+ alert("批次已改為 "+newYear+"年度｜"+newCat);}
 let previewVendor=null,savedAdminLabel="";
 function setAdminButtons(show){
- ["importExcelBtn","vendorLinksBtn","setPasswordBtn","pushBtn"].forEach(i=>{
+ ["importExcelBtn","vendorLinksBtn","batchRenameBtn","setPasswordBtn","pushBtn"].forEach(i=>{
   document.getElementById(i).style.display=show?"":"none";});
  document.getElementById("previewSelect").style.display=show?"":"none";}
 function enterPreview(cat){
@@ -2106,6 +2174,10 @@ function exitPreview(){
  setAdminButtons(true);applyExportVisibility();closeDetail(true);renderAll();}
 function applyExportVisibility(){
  const hide=VENDORS.includes(role)?"none":"";
+ const br=document.getElementById("batchRenameBtn");
+ if(br&&hide)br.style.display="none";
+ else if(br&&currentProfile&&currentProfile.role==="admin"&&!previewVendor)br.style.display="";
+ checkBackupReminder();
  document.getElementById("reportBtn").style.display=hide;
  document.getElementById("exportBtn").style.display=hide;
  if(hide)document.getElementById("reportMenu").classList.remove("open");
@@ -2134,6 +2206,8 @@ async function enterApp(user){
  document.getElementById("importExcelBtn").style.display=
   profile.role==="admin"?"":"none";
  document.getElementById("vendorLinksBtn").style.display=
+  profile.role==="admin"?"":"none";
+ document.getElementById("batchRenameBtn").style.display=
   profile.role==="admin"?"":"none";
  document.getElementById("setPasswordBtn").style.display=
   (profile.role==="admin"||profile.role==="patrol")?"":"none";
