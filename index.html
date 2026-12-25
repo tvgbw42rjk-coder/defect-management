@@ -3,7 +3,15 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>缺失改善管理（線上版 2026/12/25 08:06）</title>
+<script>(function(){try{if(/Line\//.test(navigator.userAgent||"")&&!new URLSearchParams(location.search).has("openExternalBrowser")){var u=new URL(location.href);u.searchParams.set("openExternalBrowser","1");location.replace(u.toString());}}catch(e){}})();</script>
+<meta name="theme-color" content="#14406b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="缺失改善">
+<title>缺失改善管理（線上版 2026/12/25 08:32）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -233,7 +241,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 08:06）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 08:32）</h1>
 <div class="sub2">輸入電子郵件，按「寄登入連結」，再點信箱裡的連結即可登入，不用記密碼。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -241,7 +249,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="submit" id="loginBtn">寄登入連結到信箱</button>
 </form></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 08:06）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 08:32）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -328,6 +336,7 @@ async function addDesktopShortcut(){
  document.getElementById("shortcutCloseBtn").addEventListener("click",hideShortcutModal);
  document.getElementById("shortcutOkBtn").addEventListener("click",hideShortcutModal);
  document.getElementById("shortcutModal").addEventListener("click",e=>{if(e.target.id==="shortcutModal")hideShortcutModal();});
+ if("serviceWorker" in navigator){window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{});});}
  if(isLineBrowser()){
   const banner=document.getElementById("lineBanner");
   document.getElementById("lineOpenExternalBtn").href=externalBrowserUrl();
@@ -383,7 +392,14 @@ function deleteCommonMethod(i){
 let state={};
 let currentUser=null,currentProfile=null;
 // 廠商免登入連結：?v=<token>，token 只送 Edge Function 驗證（DB 存 hash）
-const vendorToken=new URLSearchParams(location.search).get("v")||"";
+const _urlParams=new URLSearchParams(location.search);
+const vendorTokenFromUrl=_urlParams.get("v")||"";
+let vendorToken=vendorTokenFromUrl;
+try{
+ if(_urlParams.has("admin")){localStorage.removeItem("defectVendorToken");vendorToken="";}
+ else if(vendorTokenFromUrl){localStorage.setItem("defectVendorToken",vendorTokenFromUrl);}
+ else{vendorToken=localStorage.getItem("defectVendorToken")||"";}
+}catch(e){}
 async function vendorApi(action,extra){
  const r=await fetch(SUPABASE_URL+"/functions/v1/vendor-api",{method:"POST",
   headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,
@@ -2013,6 +2029,8 @@ async function enterApp(user){
  const msg=document.getElementById("loginMsg");
  if(vendorToken&&sb){
   enterVendor().catch(err=>{
+   try{localStorage.removeItem("defectVendorToken");}catch(e){}
+   if(!vendorTokenFromUrl){location.replace(location.pathname);return;}
    msg.className="msg err";
    msg.textContent="廠商連結無效或已停用，請向機關索取新連結。（"+err.message+"）";});
   return;
