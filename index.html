@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/25 11:16）</title>
+<title>缺失改善管理（線上版 2026/12/25 11:42）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -247,7 +247,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 11:16）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 11:42）</h1>
 <div class="sub2">輸入電子郵件與密碼，按「用密碼登入」；還沒設定密碼的，先按「寄登入連結」用信箱連結登入，進去後按上方「設定密碼」。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -262,7 +262,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 11:16）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 11:42）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -282,6 +282,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </header>
 <div id="previewBanner" style="display:none;background:#f2c200;color:#3a2e00;padding:8px 14px;font-weight:700"><span id="previewLabel"></span>　<button id="exitPreviewBtn" type="button">回管理端</button></div>
+<div id="guestBanner" style="display:none;background:#e8f1f8;color:#14406b;padding:8px 14px;font-weight:700">👁 訪客唯讀：只能查看清單、詳情、圖台與照片比對報表，不能修改或上傳。</div>
 <div id="backupBanner" style="display:none;background:#fff3cd;color:#664d03;padding:10px 14px;font-weight:700">提醒：超過 30 天未匯出備份，請匯出 Excel／CSV 存檔。 <button type="button" id="backupExportBtn">開啟報表匯出</button></div>
 <main>
 <section id="side">
@@ -438,10 +439,12 @@ let currentUser=null,currentProfile=null;
 // 廠商免登入連結：?v=<token>，token 只送 Edge Function 驗證（DB 存 hash）
 const _urlParams=new URLSearchParams(location.search);
 const vendorTokenFromUrl=_urlParams.get("v")||"";
-let vendorToken=vendorTokenFromUrl;
+const guestTokenFromUrl=_urlParams.get("g")||"";
+let vendorToken=vendorTokenFromUrl,guestMode=false;
 try{
  if(_urlParams.has("admin")){localStorage.removeItem("defectVendorToken");vendorToken="";}
  else if(vendorTokenFromUrl){localStorage.setItem("defectVendorToken",vendorTokenFromUrl);}
+ else if(guestTokenFromUrl){vendorToken=guestTokenFromUrl;guestMode=true;} // 訪客連結不記住，每次都要帶 ?g=
  else{vendorToken=localStorage.getItem("defectVendorToken")||"";}
 }catch(e){}
 async function vendorApi(action,extra){
@@ -498,6 +501,7 @@ async function loadDefects(){
  });
 }
 async function persistDefect(id){
+ if(role==="訪客")throw new Error("訪客唯讀，不能修改。");
  const s=state[id],m=s.meeting||{},sub=s.submission||{};
  if(vendorToken){
   await vendorApi("submit",{defect_id:id,after_photo_path:sub.photoPath,
@@ -2059,7 +2063,7 @@ function initFilters(){
   document.getElementById("fText").placeholder=ph[e.target.value]||ph.mileage;
   renderCatbar();renderList();});
  document.getElementById("photoReportBtn").addEventListener("click",()=>{
-  if(VENDORS.includes(role)){openPhotoReport();return;}
+  if(VENDORS.includes(role)||role==="訪客"){openPhotoReport();return;}
   document.getElementById("reportMenu").classList.toggle("open");});
  document.getElementById("photoReportOptBtn").addEventListener("click",()=>{
   document.getElementById("reportMenu").classList.remove("open");openPhotoReport();});
@@ -2082,6 +2086,7 @@ function initFilters(){
  document.getElementById("previewSelect").addEventListener("change",e=>enterPreview(e.target.value));
  document.getElementById("exitPreviewBtn").addEventListener("click",exitPreview);
  document.getElementById("logoutBtn").addEventListener("click",async()=>{
+  if(guestMode){location.href=location.pathname+"?admin=1";return;}
   if(vendorToken){location.href=location.pathname;return;}
   await sb.auth.signOut();location.reload();});
  document.getElementById("reportBtn").addEventListener("click",async()=>{
@@ -2185,7 +2190,7 @@ function exitPreview(){
  document.getElementById("userLabel").textContent=savedAdminLabel;
  setAdminButtons(true);applyExportVisibility();closeDetail(true);renderAll();}
 function applyExportVisibility(){
- const hide=VENDORS.includes(role)?"none":"";
+ const hide=(VENDORS.includes(role)||role==="訪客")?"none":"";
  const br=document.getElementById("batchRenameBtn");
  if(br&&hide)br.style.display="none";
  else if(br&&currentProfile&&currentProfile.role==="admin"&&!previewVendor)br.style.display="";
@@ -2196,9 +2201,13 @@ function applyExportVisibility(){
 }
 async function enterVendor(){
  const res=await vendorApi("list");
+ if(guestMode&&res.category!=="訪客")throw new Error("這不是訪客連結");
  role=res.category;
+ setAdminButtons(false);
+ if(role==="訪客")document.getElementById("guestBanner").style.display="block";
  applyExportVisibility();
- document.getElementById("userLabel").textContent="目前身分："+role+"（廠商專屬連結）";
+ document.getElementById("userLabel").textContent=role==="訪客"
+  ?"目前身分：訪客（唯讀）":"目前身分："+role+"（廠商專屬連結）";
  document.getElementById("logoutBtn").textContent="離開";
  await loadDefects();
  initFilters();
@@ -2239,10 +2248,10 @@ async function enterApp(user){
  const msg=document.getElementById("loginMsg");
  if(vendorToken&&sb){
   enterVendor().catch(err=>{
-   try{localStorage.removeItem("defectVendorToken");}catch(e){}
-   if(!vendorTokenFromUrl){location.replace(location.pathname);return;}
+   if(!guestMode)try{localStorage.removeItem("defectVendorToken");}catch(e){}
+   if(!vendorTokenFromUrl&&!guestTokenFromUrl){location.replace(location.pathname);return;}
    msg.className="msg err";
-   msg.textContent="廠商連結無效或已停用，請向機關索取新連結。（"+err.message+"）";});
+   msg.textContent=(guestMode?"訪客":"廠商")+"連結無效或已停用，請向機關索取新連結。（"+err.message+"）";});
   return;
  }
  if(!sb){msg.className="msg warn";
