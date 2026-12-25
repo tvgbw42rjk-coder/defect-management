@@ -18,7 +18,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/25 12:26）</title>
+<title>缺失改善管理（線上版 2026/12/25 22:02）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -78,10 +78,11 @@ main{max-width:920px;margin:0 auto;padding:0 0 10px}
  font-size:11px;font-weight:700;line-height:1.25;padding:1px 4px;border-radius:4px;
  white-space:nowrap;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.25)}
 .mileage-label .dot{display:block;width:5px;height:5px;border-radius:50%;background:#d32f2f;margin:1px auto 0}
-#msMap{flex:1;min-height:0;z-index:0}
-#msCard{background:#fff;border-top:2px solid #14406b;padding:9px 10px calc(9px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:stretch}
-#msCard img{width:92px;height:69px;object-fit:cover;border-radius:6px;border:1px solid #ccd6df;flex:none;align-self:center}
-#msCardInfo{flex:1;min-width:0;font-size:13.5px;line-height:1.5}
+#msMap{flex:none;height:33vh;height:33dvh;min-height:200px;z-index:0}
+#msCard{flex:1;min-height:0;background:#fff;border-top:2px solid #14406b;padding:9px 10px calc(9px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:stretch}
+.msScroll{flex:1;min-width:0;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-right:2px}
+.msScroll>img{width:100%;height:auto;max-height:46vh;object-fit:contain;background:#eef2f5;border-radius:8px;border:1px solid #ccd6df;display:block;margin-bottom:8px}
+#msCardInfo{min-width:0;font-size:14.5px;line-height:1.6;padding-bottom:6px}
 #msCardInfo .t{font-weight:700;font-size:15px}
 #msCardInfo .m{color:#52626f}
 .msnav{display:flex;flex-direction:column;gap:6px;flex:none}
@@ -194,7 +195,6 @@ a.nav{color:#0b5cad;font-weight:700}
  .photos{grid-template-columns:1fr}
  header h1{font-size:17px}
  #overviewBtn{margin-left:0;width:100%;padding:11px}
- #msCard img{width:72px;height:54px}
  .msnav button{min-width:92px;padding:12px 10px}
 }
 
@@ -254,7 +254,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 12:26）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 22:02）</h1>
 <div class="sub2">輸入電子郵件與密碼，按「用密碼登入」；還沒設定密碼的，先按「寄登入連結」用信箱連結登入，進去後按上方「設定密碼」。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -269,7 +269,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 12:26）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 22:02）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -920,13 +920,13 @@ async function toggleDrainageLayer(on){
 }
 function renderMsCard(){
  const el=document.getElementById("msCard");
- if(msIdx<0||!msList.length){el.innerHTML=`<div id="msCardInfo">目前篩選下沒有缺失點位。</div>`;return;}
+ if(msIdx<0||!msList.length){el.innerHTML=`<div class="msScroll"><div id="msCardInfo">目前篩選下沒有缺失點位。</div></div>`;return;}
  const d=msList[msIdx],s=state[d.id],m=s.meeting||{};
- el.innerHTML=`<img src="${d.thumb||d.photo}" alt="缺失照片" decoding="async" onerror="thumbFallback(this,${d.id})">
+ el.innerHTML=`<div class="msScroll"><img src="${d.photo||d.thumb}" alt="缺失照片" decoding="async" onerror="detailFallback(this,${d.id})">
  <div id="msCardInfo"><div class="t">${esc(slopeSeqLabel(d))}｜${esc(d.remark)}<span class="badge" style="background:${COLORS[s.status]}">${esc(s.status)}</span></div>
  <div class="m">${esc(d.year!=null?d.year:115)}年度｜${esc(d.category)}｜巡查 ${esc(fmtGreg(d.patrol_date))}<br><b>邊坡範圍</b> ${esc(displaySlope(d))}<br>${slopeLines(d)}${coordNavHtml(d)}<br><b>座標精確里程</b> ${esc(centrelineText(d))}<br><b>照片備註</b> ${esc(d.remark||"（無）")}
  ${s.vendor?`<br>指派 ${esc(s.vendor)}`:""}${s.deadline?`｜期限 ${esc(fmtGreg(s.deadline))}`:""}
- ${m.method?`<br><b>建議改善方式</b> ${esc(m.method)}`:""}</div></div>
+ ${m.method?`<br><b>建議改善方式</b> ${esc(m.method)}`:""}</div></div></div>
  <div class="msnav">
  <button type="button" id="msPrevBtn" onclick="msPrev()"${msIdx<=0?" disabled":""}>▲ 上一筆</button>
  <div id="msCounter">${msIdx+1} / ${msList.length}</div>
