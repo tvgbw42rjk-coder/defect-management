@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/25 10:08）</title>
+<title>缺失改善管理（線上版 2026/12/25 10:25）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -247,7 +247,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 10:08）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 10:25）</h1>
 <div class="sub2">輸入電子郵件與密碼，按「用密碼登入」；還沒設定密碼的，先按「寄登入連結」用信箱連結登入，進去後按上方「設定密碼」。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -262,13 +262,14 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 10:08）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 10:25）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
 <button id="vendorLinksBtn" type="button" style="display:none">🔗 廠商連結</button>
 <button id="setPasswordBtn" type="button" style="display:none">設定密碼</button>
 <button id="pushBtn" type="button" style="display:none">開啟推播通知</button>
+<select id="previewSelect" style="display:none"><option value="">廠商測試</option><option>一般維護</option><option>排水改善</option><option>路容改善</option></select>
 <button id="logoutBtn" type="button">登出</button>
 <button id="shortcutHeaderBtn" type="button" class="shortcutBtn">加入桌面捷徑</button>
 <button id="photoReportBtn" type="button" style="background:#f07d00;color:#fff;font-weight:700;border-color:#f07d00">報表下載（照片比對）</button>
@@ -279,6 +280,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 </header>
+<div id="previewBanner" style="display:none;background:#f2c200;color:#3a2e00;padding:8px 14px;font-weight:700"><span id="previewLabel"></span>　<button id="exitPreviewBtn" type="button">回管理端</button></div>
 <main>
 <section id="side">
 <div class="catbar" id="catbar"></div>
@@ -2023,6 +2025,8 @@ function initFilters(){
   if(error){alert("設定密碼失敗："+error.message);return;}
   alert("密碼設定完成。之後登入畫面輸入電子郵件＋密碼，按「用密碼登入」即可。");});
  document.getElementById("pushBtn").addEventListener("click",enablePush);
+ document.getElementById("previewSelect").addEventListener("change",e=>enterPreview(e.target.value));
+ document.getElementById("exitPreviewBtn").addEventListener("click",exitPreview);
  document.getElementById("logoutBtn").addEventListener("click",async()=>{
   if(vendorToken){location.href=location.pathname;return;}
   await sb.auth.signOut();location.reload();});
@@ -2080,6 +2084,26 @@ async function revokeVendorLink(cat){
  document.getElementById("vlink-"+cat).value="";
  msg.className="msg ok";msg.textContent="「"+cat+"」連結已停用。";
 }
+let previewVendor=null,savedAdminLabel="";
+function setAdminButtons(show){
+ ["importExcelBtn","vendorLinksBtn","setPasswordBtn","pushBtn"].forEach(i=>{
+  document.getElementById(i).style.display=show?"":"none";});
+ document.getElementById("previewSelect").style.display=show?"":"none";}
+function enterPreview(cat){
+ if(!cat||!currentProfile||currentProfile.role!=="admin")return;
+ if(!previewVendor)savedAdminLabel=document.getElementById("userLabel").textContent;
+ previewVendor=cat;role=cat;
+ setAdminButtons(false);
+ document.getElementById("previewBanner").style.display="block";
+ document.getElementById("previewLabel").textContent="測試模式："+cat+"廠商（上傳會真的送出）";
+ document.getElementById("userLabel").textContent="目前身分："+cat+"（廠商測試模式）";
+ applyExportVisibility();closeDetail(true);renderAll();}
+function exitPreview(){
+ previewVendor=null;role="admin";
+ document.getElementById("previewBanner").style.display="none";
+ document.getElementById("previewSelect").value="";
+ document.getElementById("userLabel").textContent=savedAdminLabel;
+ setAdminButtons(true);applyExportVisibility();closeDetail(true);renderAll();}
 function applyExportVisibility(){
  const hide=VENDORS.includes(role)?"none":"";
  document.getElementById("reportBtn").style.display=hide;
@@ -2114,6 +2138,8 @@ async function enterApp(user){
  document.getElementById("setPasswordBtn").style.display=
   (profile.role==="admin"||profile.role==="patrol")?"":"none";
  document.getElementById("pushBtn").style.display=
+  profile.role==="admin"?"":"none";
+ document.getElementById("previewSelect").style.display=
   profile.role==="admin"?"":"none";
  if(profile.role==="admin")refreshPushBtn();
  applyExportVisibility();
