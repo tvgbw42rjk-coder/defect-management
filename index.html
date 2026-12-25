@@ -6,12 +6,19 @@
 <script>(function(){try{if(/Line\//.test(navigator.userAgent||"")&&!new URLSearchParams(location.search).has("openExternalBrowser")){var u=new URL(location.href);u.searchParams.set("openExternalBrowser","1");location.replace(u.toString());}}catch(e){}})();</script>
 <meta name="theme-color" content="#14406b">
 <link rel="manifest" href="manifest.webmanifest">
+<script>
+// 安卓安裝提示盡早攔截（head 就註冊，避免主程式載入前事件已觸發而漏接）。
+// manifest 維持靜態 manifest.webmanifest，不做動態 blob 換置（會破壞可安裝性）。
+window.__installPrompt=null;
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__installPrompt=e;});
+window.addEventListener("appinstalled",function(){window.__installPrompt=null;});
+</script>
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/25 12:07）</title>
+<title>缺失改善管理（線上版 2026/12/25 12:19）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -247,7 +254,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 12:07）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 12:19）</h1>
 <div class="sub2">輸入電子郵件與密碼，按「用密碼登入」；還沒設定密碼的，先按「寄登入連結」用信箱連結登入，進去後按上方「設定密碼」。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -262,7 +269,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 12:07）</h1>
+<h1>缺失改善管理（線上版 2026/12/25 12:19）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -336,8 +343,9 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <script>
 "use strict";
 // ===== LINE 內建瀏覽器提示＋加入桌面捷徑 =====
-let deferredInstallPrompt=null;
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;});
+let deferredInstallPrompt=window.__installPrompt||null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstallPrompt=e;window.__installPrompt=e;});
+window.addEventListener("appinstalled",()=>{deferredInstallPrompt=null;window.__installPrompt=null;});
 function isLineBrowser(){return /Line\//.test(navigator.userAgent||"");}
 function externalBrowserUrl(){
  const u=new URL(location.href);
@@ -347,12 +355,13 @@ function externalBrowserUrl(){
 function showShortcutModal(){document.getElementById("shortcutModal").classList.add("open");}
 function hideShortcutModal(){document.getElementById("shortcutModal").classList.remove("open");}
 async function addDesktopShortcut(){
- if(deferredInstallPrompt){
-  const p=deferredInstallPrompt;deferredInstallPrompt=null;
-  try{p.prompt();await p.userChoice;}catch(e){showShortcutModal();}
+ const p=deferredInstallPrompt||window.__installPrompt||null;
+ if(p){
+  deferredInstallPrompt=null;window.__installPrompt=null;
+  try{await p.prompt();await p.userChoice;}catch(e){showShortcutModal();}
   return;
  }
- showShortcutModal();
+ showShortcutModal(); // 無安裝提示可用（iPhone/LINE/已安裝）才顯示手動步驟
 }
 (function initLineBannerAndShortcut(){
  document.querySelectorAll(".shortcutBtn").forEach(b=>b.addEventListener("click",addDesktopShortcut));
@@ -472,22 +481,9 @@ try{
   if(vendorToken)rememberVendorToken(vendorToken); // cookie 命中時回寫 localStorage 並續期
  }
 }catch(e){}
-// 廠商身分時換動態 manifest：start_url 帶 ?v=token，之後新裝的桌面捷徑
-// 直接開廠商介面（圖示/名稱同 manifest.webmanifest）。訪客不套用。
-if(vendorToken&&!guestMode){
- try{
-  const base=new URL(".",location.href).href;
-  const dynManifest={name:"缺失改善管理",short_name:"缺失改善",lang:"zh-Hant",
-   start_url:base+"?v="+encodeURIComponent(vendorToken),scope:base,
-   display:"standalone",background_color:"#eef2f5",theme_color:"#14406b",
-   icons:[{src:base+"icon-192.png",sizes:"192x192",type:"image/png",purpose:"any"},
-          {src:base+"icon-512.png",sizes:"512x512",type:"image/png",purpose:"any"},
-          {src:base+"icon-512.png",sizes:"512x512",type:"image/png",purpose:"maskable"}]};
-  const link=document.querySelector('link[rel="manifest"]');
-  if(link)link.href=URL.createObjectURL(
-   new Blob([JSON.stringify(dynManifest)],{type:"application/manifest+json"}));
- }catch(e){}
-}
+// 桌面捷徑走靜態 manifest.webmanifest（start_url=./），不換動態 blob manifest
+// （blob manifest 會讓安卓 Chrome 判定不可安裝、beforeinstallprompt 不觸發）。
+// 捷徑開啟首頁後，靠上方 cookie/localStorage 記住的廠商 token 自動進廠商介面。
 async function vendorApi(action,extra){
  const r=await fetch(SUPABASE_URL+"/functions/v1/vendor-api",{method:"POST",
   headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,
