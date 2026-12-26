@@ -7,8 +7,25 @@
 <meta name="theme-color" content="#14406b">
 <link rel="manifest" href="manifest.webmanifest">
 <script>
+// 廠商身分 manifest：有廠商 token 時，manifest 改由 vendor-api 產生，
+// start_url 帶 ?v=token，安裝的桌面捷徑本身就帶身分，滑掉重開自動進。
+// （不用 blob manifest，會破壞可安裝性；無 token 時維持靜態 manifest。）
+window.__applyVendorManifest=function(token){
+ try{
+  if(!token)return;
+  var link=document.querySelector('link[rel="manifest"]');
+  if(link)link.href="https://djzubrofvczmzixsyuig.supabase.co/functions/v1/vendor-api?action=manifest&v="+encodeURIComponent(token);
+ }catch(e){}
+};
+(function(){try{
+ var q=new URLSearchParams(location.search);
+ if(q.has("admin")||q.has("g"))return;
+ var t=q.get("v")||"";
+ if(!t){try{t=localStorage.getItem("defectVendorToken")||"";}catch(e){}}
+ if(!t){var m=document.cookie.match(/(?:^|;\s*)defectVendorToken=([^;]*)/);if(m)t=decodeURIComponent(m[1]);}
+ if(t)window.__applyVendorManifest(t);
+}catch(e){}})();
 // 安卓安裝提示盡早攔截（head 就註冊，避免主程式載入前事件已觸發而漏接）。
-// manifest 維持靜態 manifest.webmanifest，不做動態 blob 換置（會破壞可安裝性）。
 window.__installPrompt=null;
 window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__installPrompt=e;});
 window.addEventListener("appinstalled",function(){window.__installPrompt=null;});
@@ -18,7 +35,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/26 14:38）</title>
+<title>缺失改善管理（線上版 2026/12/26 14:47）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -258,7 +275,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/26 14:38）</h1>
+<h1>缺失改善管理（線上版 2026/12/26 14:47）</h1>
 <div class="vendorPasteBox">
 <div class="sub2"><b>廠商第一次使用：貼上廠商連結</b><br>在這個 app 裡貼一次，之後滑掉重開也會自動進入。</div>
 <input type="text" id="vendorPasteInput" placeholder="貼上廠商連結" autocomplete="off">
@@ -278,7 +295,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/26 14:38）</h1>
+<h1>缺失改善管理（線上版 2026/12/26 14:47）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -500,9 +517,9 @@ try{
   if(vendorToken)rememberVendorToken(vendorToken); // cookie 命中時回寫 localStorage 並續期
  }
 }catch(e){}
-// 桌面捷徑走靜態 manifest.webmanifest（start_url=./），不換動態 blob manifest
-// （blob manifest 會讓安卓 Chrome 判定不可安裝、beforeinstallprompt 不觸發）。
-// 捷徑開啟首頁後，靠上方 cookie/localStorage 記住的廠商 token 自動進廠商介面。
+// 廠商桌面捷徑 manifest 由 vendor-api 產生（start_url 帶 token，見 head），
+// 安裝後點捷徑自動進廠商介面；cookie/localStorage 記住身分當備援。
+if(vendorToken&&!guestMode&&window.__applyVendorManifest)window.__applyVendorManifest(vendorToken);
 async function vendorApi(action,extra){
  const r=await fetch(SUPABASE_URL+"/functions/v1/vendor-api",{method:"POST",
   headers:{"Content-Type":"application/json","apikey":SUPABASE_ANON_KEY,
@@ -2359,6 +2376,7 @@ async function enterApp(user){
   if(!token){msg.className="msg err";msg.textContent="貼上的內容沒有廠商連結，請貼上機關給的完整廠商連結。";return;}
   vendorToken=token;guestMode=false;
   rememberVendorToken(token); // 存在目前 app 的儲存空間，滑掉重開仍自動進入
+  if(window.__applyVendorManifest)window.__applyVendorManifest(token);
   vendorPasteBtn.disabled=true;
   msg.className="msg";msg.textContent="記住身分，進入中…";
   try{await enterVendor();}

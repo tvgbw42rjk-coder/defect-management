@@ -2,7 +2,7 @@
 // 策略：network-first（先抓最新版，避免用到舊版），網路失敗才用快取。
 // 只處理同源 GET；Supabase API／照片／地圖圖磚等跨源請求不攔截。
 "use strict";
-const CACHE = "defect-management-v3";
+const CACHE = "defect-management-v4";
 const PRECACHE = ["./", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
