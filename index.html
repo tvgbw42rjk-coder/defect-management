@@ -35,7 +35,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/26 14:47）</title>
+<title>缺失改善管理（線上版 2026/12/26 15:28）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -85,6 +85,7 @@ main{max-width:920px;margin:0 auto;padding:0 0 10px}
 .mshead{background:#14406b;color:#fff;padding:9px 12px}
 .mshead h2{margin:0;font-size:17px;display:inline-block;vertical-align:middle}
 #msBack{font-size:15px;border:0;border-radius:7px;background:#fff;padding:7px 14px;cursor:pointer;font-weight:700;margin-right:10px;vertical-align:middle}
+#msBasemapBtn{font-size:15px;border:0;border-radius:7px;background:#f07d00;color:#fff;padding:7px 12px;cursor:pointer;font-weight:700;margin-left:10px;vertical-align:middle;white-space:nowrap}
 .mscats{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .mscats .catbtn{border-color:rgba(255,255,255,.6)}
 #msInfo{font-size:13px;margin-top:6px;opacity:.95}
@@ -275,7 +276,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/26 14:47）</h1>
+<h1>缺失改善管理（線上版 2026/12/26 15:28）</h1>
 <div class="vendorPasteBox">
 <div class="sub2"><b>廠商第一次使用：貼上廠商連結</b><br>在這個 app 裡貼一次，之後滑掉重開也會自動進入。</div>
 <input type="text" id="vendorPasteInput" placeholder="貼上廠商連結" autocomplete="off">
@@ -295,7 +296,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/26 14:47）</h1>
+<h1>缺失改善管理（線上版 2026/12/26 15:28）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -336,7 +337,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </main>
 <div id="mapScreen">
 <div class="mshead">
-<button id="msBack" type="button" onclick="closeMapScreen()">← 返回管理</button><h2>🗺 圖台</h2>
+<button id="msBack" type="button" onclick="closeMapScreen()">← 返回管理</button><h2>🗺 圖台</h2><button id="msBasemapBtn" type="button" onclick="toggleBasemap()">🛰 衛星（切換等高線）</button>
 <div class="mscats" id="msCats"></div>
 <input type="checkbox" id="msMileageToggle" checked hidden>
 <input type="checkbox" id="msDrainageToggle" checked hidden>
@@ -781,16 +782,24 @@ function coordNavHtml(d,stop){return `<b>座標</b> ${d.lat}, ${d.lng}　<a clas
 // 底圖：Google 衛星混合高解析（lyrs=y，含道路/地名標籤）
 const BASEMAP_DEFS={
  "google-sat":()=>L.tileLayer("https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}",{
-  subdomains:["0","1","2","3"],maxZoom:20,attribution:"© Google"})
+  subdomains:["0","1","2","3"],maxZoom:20,attribution:"© Google"}),
+ // 國土測繪通用電子地圖（套疊等高線，含高程數值標示）
+ "nlsc-contour":()=>L.tileLayer("https://wmts.nlsc.gov.tw/wmts/EMAP5/default/GoogleMapsCompatible/{z}/{y}/{x}",{
+  maxZoom:20,maxNativeZoom:19,attribution:"© 內政部國土測繪中心"})
 };
 let baseKey="google-sat",baseLayer=null;
 try{const saved=localStorage.getItem("defectTrialBasemap");if(saved&&BASEMAP_DEFS[saved])baseKey=saved;}catch(e){}
 function baseLayers(map){
  baseLayer=BASEMAP_DEFS[baseKey]().addTo(map);
 }
+function updateBasemapBtn(){
+ const b=document.getElementById("msBasemapBtn");if(!b)return;
+ b.textContent=baseKey==="nlsc-contour"?"⛰ 等高線（切換衛星）":"🛰 衛星（切換等高線）";
+}
+function toggleBasemap(){switchBasemap(baseKey==="nlsc-contour"?"google-sat":"nlsc-contour");}
 function switchBasemap(key){
  if(!BASEMAP_DEFS[key])return;
- baseKey=key;
+ baseKey=key;updateBasemapBtn();
  try{localStorage.setItem("defectTrialBasemap",key);}catch(e){}
  if(!msMap)return;
  if(baseLayer)msMap.removeLayer(baseLayer);
@@ -815,7 +824,7 @@ function openMapScreen(mode,startId){
   msIdx=msList.findIndex(d=>d.id===startId);
   if(msIdx<0){const d=SEED.find(x=>x.id===startId);msList=d?[d]:[];msIdx=msList.length?0:-1;}
  }
- document.getElementById("mapScreen").classList.add("open");
+ document.getElementById("mapScreen").classList.add("open");updateBasemapBtn();
  if(!msMap){msMap=L.map("msMap",{maxZoom:20,minZoom:6,preferCanvas:true});
   msMap.createPane("drainagePane");msMap.getPane("drainagePane").style.zIndex=350;
   msMap.createPane("mileagePane");msMap.getPane("mileagePane").style.zIndex=620;
