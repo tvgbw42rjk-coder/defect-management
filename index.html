@@ -35,7 +35,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/26 15:28）</title>
+<title>缺失改善管理（線上版 2026/12/26 15:33）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -84,8 +84,10 @@ main{max-width:920px;margin:0 auto;padding:0 0 10px}
 #mapScreen.open{display:flex}
 .mshead{background:#14406b;color:#fff;padding:9px 12px}
 .mshead h2{margin:0;font-size:17px;display:inline-block;vertical-align:middle}
-#msBack{font-size:15px;border:0;border-radius:7px;background:#fff;padding:7px 14px;cursor:pointer;font-weight:700;margin-right:10px;vertical-align:middle}
-#msBasemapBtn{font-size:15px;border:0;border-radius:7px;background:#f07d00;color:#fff;padding:7px 12px;cursor:pointer;font-weight:700;margin-left:10px;vertical-align:middle;white-space:nowrap}
+#msBack{font-size:15px;border:0;border-radius:7px;background:#fff;padding:7px 12px;cursor:pointer;font-weight:700;flex:none;white-space:nowrap}
+.mstop{display:flex;align-items:center;gap:8px}
+.mstop h2{flex:none}
+#msBasemapBtn{font-size:14px;border:0;border-radius:7px;background:#f07d00;color:#fff;padding:6px 10px;cursor:pointer;font-weight:700;margin-left:auto;white-space:nowrap;flex:none}
 .mscats{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .mscats .catbtn{border-color:rgba(255,255,255,.6)}
 #msInfo{font-size:13px;margin-top:6px;opacity:.95}
@@ -276,7 +278,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/26 15:28）</h1>
+<h1>缺失改善管理（線上版 2026/12/26 15:33）</h1>
 <div class="vendorPasteBox">
 <div class="sub2"><b>廠商第一次使用：貼上廠商連結</b><br>在這個 app 裡貼一次，之後滑掉重開也會自動進入。</div>
 <input type="text" id="vendorPasteInput" placeholder="貼上廠商連結" autocomplete="off">
@@ -296,7 +298,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/26 15:28）</h1>
+<h1>缺失改善管理（線上版 2026/12/26 15:33）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -337,7 +339,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </main>
 <div id="mapScreen">
 <div class="mshead">
-<button id="msBack" type="button" onclick="closeMapScreen()">← 返回管理</button><h2>🗺 圖台</h2><button id="msBasemapBtn" type="button" onclick="toggleBasemap()">🛰 衛星（切換等高線）</button>
+<div class="mstop"><button id="msBack" type="button" onclick="closeMapScreen()">← 返回管理</button><h2>🗺 圖台</h2><button id="msBasemapBtn" type="button" onclick="toggleBasemap()">🛰 衛星（切換等高線）</button></div>
 <div class="mscats" id="msCats"></div>
 <input type="checkbox" id="msMileageToggle" checked hidden>
 <input type="checkbox" id="msDrainageToggle" checked hidden>
