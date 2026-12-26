@@ -18,7 +18,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/26 14:13）</title>
+<title>缺失改善管理（線上版 2026/12/26 14:38）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -224,6 +224,9 @@ a.nav{color:#0b5cad;font-weight:700}
 .loginCard .pasteBox{margin-top:18px;padding-top:14px;border-top:1px solid #d7e0e8}
 .loginCard .pasteBox .sub2{margin-bottom:8px}
 .loginCard .pasteBox button{background:#f07d00}
+.loginCard .vendorPasteBox{margin:0 0 18px;padding:14px;border:3px solid #f07d00;border-radius:10px;background:#fff7ed}
+.loginCard .vendorPasteBox .sub2{margin-bottom:8px;font-size:15px;color:#7a3c00}
+.loginCard .vendorPasteBox button{background:#f07d00;font-size:18px;padding:15px}
 body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display:none}
 #userLabel{font-size:14px;font-weight:700}
 
@@ -255,7 +258,12 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/26 14:13）</h1>
+<h1>缺失改善管理（線上版 2026/12/26 14:38）</h1>
+<div class="vendorPasteBox">
+<div class="sub2"><b>廠商第一次使用：貼上廠商連結</b><br>在這個 app 裡貼一次，之後滑掉重開也會自動進入。</div>
+<input type="text" id="vendorPasteInput" placeholder="貼上廠商連結" autocomplete="off">
+<button type="button" id="vendorPasteBtn">記住身分並進入</button>
+</div>
 <div class="sub2">輸入電子郵件與密碼，按「用密碼登入」；還沒設定密碼的，先按「寄登入連結」用信箱連結登入，進去後按上方「設定密碼」。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -270,7 +278,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/26 14:13）</h1>
+<h1>缺失改善管理（線上版 2026/12/26 14:38）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -473,6 +481,15 @@ function clearVendorToken(){
 function rememberVendorToken(t){
  try{localStorage.setItem("defectVendorToken",t);}catch(e){}
  setVendorCookie(t);
+ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
+}
+function parseVendorTokenInput(raw){
+ const text=String(raw||"").trim();
+ if(!text)return "";
+ const m=text.match(/[?&]v=([A-Za-z0-9_-]+)/);
+ if(m)return m[1];
+ if(/^[0-9a-f]{32,}$/i.test(text))return text;
+ return "";
 }
 try{
  if(_urlParams.has("admin")){clearVendorToken();vendorToken="";}
@@ -2335,6 +2352,23 @@ async function enterApp(user){
 }
 (function init(){
  const msg=document.getElementById("loginMsg");
+ const vendorPasteBtn=document.getElementById("vendorPasteBtn");
+ if(vendorPasteBtn)vendorPasteBtn.addEventListener("click",async()=>{
+  const raw=document.getElementById("vendorPasteInput").value;
+  const token=parseVendorTokenInput(raw);
+  if(!token){msg.className="msg err";msg.textContent="貼上的內容沒有廠商連結，請貼上機關給的完整廠商連結。";return;}
+  vendorToken=token;guestMode=false;
+  rememberVendorToken(token); // 存在目前 app 的儲存空間，滑掉重開仍自動進入
+  vendorPasteBtn.disabled=true;
+  msg.className="msg";msg.textContent="記住身分，進入中…";
+  try{await enterVendor();}
+  catch(err){
+   vendorPasteBtn.disabled=false;
+   if(err&&err.status===401){clearVendorToken();vendorToken="";
+    msg.className="msg err";msg.textContent="廠商連結無效或已停用，請向機關索取新連結。（"+err.message+"）";}
+   else{msg.className="msg err";msg.textContent="連線失敗，身分已保留，請檢查網路後重新開啟。（"+(err&&err.message?err.message:err)+"）";}
+  }
+ });
  if(vendorToken&&sb){
   enterVendor().catch(err=>{
    if(err&&err.status===401){
