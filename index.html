@@ -18,7 +18,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/25 22:57）</title>
+<title>缺失改善管理（線上版 2026/12/26 14:13）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -255,7 +255,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/25 22:57）</h1>
+<h1>缺失改善管理（線上版 2026/12/26 14:13）</h1>
 <div class="sub2">輸入電子郵件與密碼，按「用密碼登入」；還沒設定密碼的，先按「寄登入連結」用信箱連結登入，進去後按上方「設定密碼」。</div>
 <form id="loginForm">
 <label>電子郵件</label><input type="email" id="loginEmail" autocomplete="username" required>
@@ -270,7 +270,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/25 22:57）</h1>
+<h1>缺失改善管理（線上版 2026/12/26 14:13）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -492,7 +492,7 @@ async function vendorApi(action,extra){
    "Authorization":"Bearer "+SUPABASE_ANON_KEY},
   body:JSON.stringify(Object.assign({action,token:vendorToken},extra||{}))});
  const data=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error(data.error||("廠商連結驗證失敗（"+r.status+"）"));
+ if(!r.ok){const e=new Error(data.error||("廠商連結驗證失敗（"+r.status+"）"));e.status=r.status;throw e;}
  return data;
 }
 const ROLE_LABEL={admin:"機關管理員",patrol:"巡查廠商",vendor:"改善廠商"};
@@ -505,10 +505,10 @@ async function signedUrlMap(paths){
  (data||[]).forEach((x,i)=>{if(x.signedUrl)map[uniq[i]]=x.signedUrl;});
  return map;
 }
-async function loadDefects(){
+async function loadDefects(prefetched){
  let data,urls;
  if(vendorToken){
-  const res=await vendorApi("list");
+  const res=prefetched||await vendorApi("list");
   data=res.defects;urls=res.urls||{};
   if(res.category)role=res.category;
  }else{
@@ -2271,16 +2271,30 @@ function applyExportVisibility(){
  if(hide)document.getElementById("reportMenu").classList.remove("open");
 }
 async function enterVendor(){
- const res=await vendorApi("list");
- if(guestMode&&res.category!=="訪客")throw new Error("這不是訪客連結");
+ // 網路慢/後台冷啟動失敗不清身分：非 401 自動重試 3 次；只有 401（連結無效/已停用）才往外拋清除。
+ let res=null,lastErr=null;
+ for(let attempt=0;attempt<=3;attempt++){
+  try{res=await vendorApi("list");break;}
+  catch(err){
+   lastErr=err;
+   if(err&&err.status===401)throw err;
+   if(attempt<3){
+    const m=document.getElementById("loginMsg");
+    if(m){m.className="msg warn";m.textContent="連線中，自動重試（"+(attempt+1)+"/3）…";}
+    await new Promise(r=>setTimeout(r,1500*(attempt+1)));
+   }
+  }
+ }
+ if(!res)throw lastErr||new Error("連線失敗");
+ if(guestMode&&res.category!=="訪客"){const e=new Error("這不是訪客連結");e.status=401;throw e;}
  role=res.category;
  setAdminButtons(false);
  if(role==="訪客")document.getElementById("guestBanner").style.display="block";
  applyExportVisibility();
  document.getElementById("userLabel").textContent=role==="訪客"
   ?"目前身分：訪客（唯讀）":"目前身分："+role+"（廠商專屬連結）";
- document.getElementById("logoutBtn").textContent="離開";
- await loadDefects();
+ document.getElementById("logoutBtn").style.display="none"; // 廠商/訪客不顯示離開，滑掉 app 重開自動進
+ await loadDefects(res);
  initFilters();
  document.body.classList.add("authed");
  document.getElementById("loginScreen").classList.add("hidden");
@@ -2292,6 +2306,8 @@ async function enterApp(user){
  if(error||!profile)throw new Error("此帳號尚未設定身分（profiles），請聯絡機關管理員。");
  currentProfile=profile;
  role=profile.role==="vendor"?profile.category:profile.role;
+ document.getElementById("logoutBtn").style.display="";
+ document.getElementById("logoutBtn").textContent="登出";
  document.getElementById("userLabel").textContent=
   "目前身分："+(profile.role==="vendor"?profile.category:ROLE_LABEL[profile.role]||profile.role)
   +"（"+(profile.email||user.email)+"）";
@@ -2321,10 +2337,16 @@ async function enterApp(user){
  const msg=document.getElementById("loginMsg");
  if(vendorToken&&sb){
   enterVendor().catch(err=>{
-   if(!guestMode)clearVendorToken();
-   if(!vendorTokenFromUrl&&!guestTokenFromUrl){location.replace(location.pathname);return;}
-   msg.className="msg err";
-   msg.textContent=(guestMode?"訪客":"廠商")+"連結無效或已停用，請向機關索取新連結。（"+err.message+"）";});
+   if(err&&err.status===401){
+    if(!guestMode)clearVendorToken();
+    if(!vendorTokenFromUrl&&!guestTokenFromUrl){location.replace(location.pathname);return;}
+    msg.className="msg err";
+    msg.textContent=(guestMode?"訪客":"廠商")+"連結無效或已停用，請向機關索取新連結。（"+err.message+"）";
+   }else{
+    // 網路/伺服器錯誤：保留記住的身分，不清 token，稍後重開捷徑仍自動登入
+    msg.className="msg err";
+    msg.textContent="連線失敗，身分已保留，請檢查網路後重新開啟。（"+(err&&err.message?err.message:err)+"）";
+   }});
   return;
  }
  if(!sb){msg.className="msg warn";
