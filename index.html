@@ -35,7 +35,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/27 12:33）</title>
+<title>缺失改善管理（線上版 2026/12/27 12:41）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -280,7 +280,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/27 12:33）</h1>
+<h1>缺失改善管理（線上版 2026/12/27 12:41）</h1>
 <div class="vendorPasteBox">
 <div class="sub2"><b>廠商第一次使用：貼上廠商連結</b><br>在這個 app 裡貼一次，之後滑掉重開也會自動進入。</div>
 <input type="text" id="vendorPasteInput" placeholder="貼上廠商連結" autocomplete="off">
@@ -300,7 +300,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/27 12:33）</h1>
+<h1>缺失改善管理（線上版 2026/12/27 12:41）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -890,12 +890,17 @@ function renderMapScreen(fit){
   updateMileageLayer();},60);
 }
 function defectPinIcon(color,cur){
- const w=cur?42:30,h=cur?56:40;
- return L.divIcon({className:"defect-pin",iconSize:[w,h],iconAnchor:[w/2,h],
-  html:`<svg width="${w}" height="${h}" viewBox="0 0 36 48" xmlns="http://www.w3.org/2000/svg">`+
-   `<path d="M18 47C18 47 3 30.5 3 17.5A15 15 0 1 1 33 17.5C33 30.5 18 47 18 47Z" `+
-   `fill="${color}" stroke="${cur?"#14406b":"#fff"}" stroke-width="${cur?2.6:2}"/>`+
-   `<circle cx="18" cy="17.5" r="6.5" fill="#fff"/></svg>`});
+ if(!cur){ // 其他點位：圓點縮小約0.6倍
+  return L.divIcon({className:"defect-pin",iconSize:[16,16],iconAnchor:[8,8],
+   html:`<svg width="16" height="16" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">`+
+    `<circle cx="8" cy="8" r="6" fill="${color}" stroke="#fff" stroke-width="2.5"/></svg>`});
+ }
+ // 目前瀏覽點位：📌圖釘，細尖針尖對準座標
+ return L.divIcon({className:"defect-pin",iconSize:[40,54],iconAnchor:[20,54],
+  html:`<svg width="40" height="54" viewBox="0 0 40 54" xmlns="http://www.w3.org/2000/svg">`+
+   `<polygon points="16,26 24,26 20,53" fill="${color}" stroke="#14406b" stroke-width="1.6" stroke-linejoin="round"/>`+
+   `<circle cx="20" cy="17" r="15" fill="${color}" stroke="#14406b" stroke-width="2.4"/>`+
+   `<circle cx="20" cy="17" r="6" fill="#fff"/></svg>`});
 }
 function renderMapMarkers(){
  if(!msMap)return;
