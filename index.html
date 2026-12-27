@@ -35,7 +35,7 @@ window.addEventListener("appinstalled",function(){window.__installPrompt=null;})
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="缺失改善">
-<title>缺失改善管理（線上版 2026/12/27 11:35）</title>
+<title>缺失改善管理（線上版 2026/12/27 11:47）</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -278,7 +278,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 </div>
 </div>
 <div id="loginScreen"><div class="loginCard">
-<h1>缺失改善管理（線上版 2026/12/27 11:35）</h1>
+<h1>缺失改善管理（線上版 2026/12/27 11:47）</h1>
 <div class="vendorPasteBox">
 <div class="sub2"><b>廠商第一次使用：貼上廠商連結</b><br>在這個 app 裡貼一次，之後滑掉重開也會自動進入。</div>
 <input type="text" id="vendorPasteInput" placeholder="貼上廠商連結" autocomplete="off">
@@ -298,7 +298,7 @@ body:not(.authed)>header,body:not(.authed)>main,body:not(.authed)>footer{display
 <button type="button" id="pasteLinkBtn">用貼上的連結登入</button>
 </div></div></div>
 <header>
-<h1>缺失改善管理（線上版 2026/12/27 11:35）</h1>
+<h1>缺失改善管理（線上版 2026/12/27 11:47）</h1>
 <div class="bar">
 <span id="userLabel"></span>
 <button id="importExcelBtn" type="button" style="display:none">匯入巡查 Excel</button>
@@ -846,12 +846,29 @@ function setMsCat(c){msCat=c;msMode="overview";
  msIdx=msList.findIndex(d=>d.id===cur);
  if(msIdx<0)msIdx=msList.length?0:-1;
  renderMapScreen(true);}
+function defectFrameBounds(d){
+ const cl=centrelineOf(d);
+ if(!cl)return null;
+ const chain=MILEAGE_CHAINS[cl.route]||[];
+ if(!chain.length)return null;
+ let lo=Math.floor(cl.meters/100)*100,hi=Math.ceil(cl.meters/100)*100;
+ if(hi===lo)lo-=100;
+ const nearest=m=>chain.reduce((best,pt)=>Math.abs(pt.meters-m)<Math.abs(best.meters-m)?pt:best,chain[0]);
+ const pts=[nearest(lo),nearest(hi)].filter((pt,i,a)=>Math.abs(pt.meters-(i?hi:lo))<=150&&a.indexOf(pt)===i);
+ if(!pts.length)return null;
+ return [[d.lat,d.lng]].concat(pts.map(pt=>[pt.lat,pt.lng]));
+}
+function frameDefect(d,fly){
+ const b=defectFrameBounds(d),opts={padding:[50,50],maxZoom:19};
+ if(b){if(fly)msMap.flyToBounds(b,{...opts,duration:.6});else msMap.fitBounds(b,opts);}
+ else if(fly)msMap.flyTo([d.lat,d.lng],18.5,{duration:.6});
+ else msMap.setView([d.lat,d.lng],18.5);
+}
 function msSelect(idx,fly){
  if(idx<0||idx>=msList.length)return;
  msIdx=idx;selectedId=msList[idx].id;
  renderMapMarkers();renderMsCard();renderList();
- if(fly&&msMap){const d=msList[idx];
-  msMap.flyTo([d.lat,d.lng],18.5,{duration:.6});}
+ if(fly&&msMap)frameDefect(msList[idx],true);
 }
 function msPrev(){msSelect(msIdx-1,true);}
 function msNext(){msSelect(msIdx+1,true);}
@@ -866,7 +883,7 @@ function renderMapScreen(fit){
  setTimeout(()=>{if(!msMap)return;msMap.invalidateSize();
   if(fit){
    if(msMode==="overview"&&msList.length>1)msMap.fitBounds(msList.map(d=>[d.lat,d.lng]),{padding:[35,35]});
-   else if(msIdx>=0){const d=msList[msIdx];msMap.setView([d.lat,d.lng],18.5);}
+   else if(msIdx>=0)frameDefect(msList[msIdx],false);
   }
   updateMileageLayer();},60);
 }
